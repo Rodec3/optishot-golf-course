@@ -1,0 +1,184 @@
+{
+  "course_name": "Mushroom Kingdom Links",
+  "subtitle": "3-Hole Arcade Course",
+  "theme": "arcade",
+  "mode": "stroke_play",
+  "version": "1.0",
+  "stimpmeter": 10.0,
+  "default_environment": "noon",
+  "holes": [
+    {
+      "hole_number": 1,
+      "name": "Pipe Meadow",
+      "par": 4,
+      "yardage": 364,
+      "description": "Vibrant checkerboard fairways lined with giant green warp pipes and spotted mushrooms. Fly through floating star rings for bonus arcade points!",
+      "bounds": {
+        "min_x": -130.0,
+        "max_x": 150.0,
+        "min_z": -400.0,
+        "max_z": 45.0
+      },
+      "tee": [0.0, 0.0],
+      "aim_target": [6.0, -215.0],
+      "pin": [28.0, -332.0],
+      "wind": { "speed_mph": 4.5, "direction_deg": 45.0 },
+      "water_level": -4.0,
+      "elevation_features": [
+        { "type": "hill", "x": 0.0, "z": 0.0, "radius_x": 26.0, "radius_z": 24.0, "height": 4.5 },
+        { "type": "hill", "x": -62.0, "z": -145.0, "radius_x": 48.0, "radius_z": 80.0, "height": 11.5 },
+        { "type": "hill", "x": 80.0, "z": -165.0, "radius_x": 50.0, "radius_z": 85.0, "height": 10.5 },
+        { "type": "hill", "x": 28.0, "z": -332.0, "radius_x": 36.0, "radius_z": 34.0, "height": 3.5 },
+        { "type": "hill", "x": 36.0, "z": -378.0, "radius_x": 64.0, "radius_z": 40.0, "height": 12.0 }
+      ],
+      "tee_box": { "center": [0.0, 0.0], "size": [15.0, 17.0], "rotation_deg": 4.0 },
+      "fairway_path": [
+        { "x": 0.0, "z": -35.0, "width": 18.0 },
+        { "x": 0.0, "z": -115.0, "width": 25.0 },
+        { "x": 6.0, "z": -195.0, "width": 27.0 },
+        { "x": 18.0, "z": -275.0, "width": 25.0 },
+        { "x": 26.0, "z": -312.0, "width": 21.0 }
+      ],
+      "green": { "center": [28.0, -332.0], "radius_x": 17.5, "radius_z": 15.0, "rotation_deg": -10.0, "fringe_width": 2.6 },
+      "bunkers": [
+        { "center": [29.0, -205.0], "radius_x": 7.5, "radius_z": 10.0, "rotation_deg": 15.0 },
+        { "center": [9.0, -326.0], "radius_x": 6.5, "radius_z": 8.0, "rotation_deg": -15.0 }
+      ],
+      "water_hazards": [],
+      "pipes": [
+        { "x": -18.0, "z": -55.0, "height": 7.5, "radius": 2.4 },
+        { "x": 20.0, "z": -55.0, "height": 7.5, "radius": 2.4 },
+        { "x": -22.0, "z": -195.0, "height": 9.0, "radius": 2.8 },
+        { "x": 50.0, "z": -325.0, "height": 8.5, "radius": 2.6 }
+      ],
+      "aerial_rings": [
+        { "x": 4.0, "y_offset": 17.0, "z": -125.0, "radius": 6.0, "points": 100, "label": "Star Ring!" },
+        { "x": 16.0, "y_offset": 14.0, "z": -265.0, "radius": 5.5, "points": 150, "label": "Approach Ring!" }
+      ],
+      "tree_zones": [
+        { "x": -52.0, "z": -65.0, "radius": 30.0, "count": 20, "seed": 501 },
+        { "x": -56.0, "z": -185.0, "radius": 36.0, "count": 26, "seed": 502 },
+        { "x": -44.0, "z": -295.0, "radius": 34.0, "count": 22, "seed": 503 },
+        { "x": 56.0, "z": -75.0, "radius": 30.0, "count": 20, "seed": 504 },
+        { "x": 68.0, "z": -205.0, "radius": 34.0, "count": 24, "seed": 505 },
+        { "x": 32.0, "z": -374.0, "radius": 44.0, "count": 28, "seed": 506 }
+      ]
+    },
+    {
+      "hole_number": 2,
+      "name": "Koopa Lagoon",
+      "par": 3,
+      "yardage": 150,
+      "description": "Thread the sky ring above a bright turquoise lagoon guarded by giant red-capped toadstools and twin warp pipes.",
+      "bounds": {
+        "min_x": -110.0,
+        "max_x": 110.0,
+        "min_z": -215.0,
+        "max_z": 42.0
+      },
+      "tee": [0.0, 0.0],
+      "aim_target": [0.0, -137.0],
+      "pin": [-2.0, -137.0],
+      "wind": { "speed_mph": 5.5, "direction_deg": -50.0 },
+      "water_level": -0.4,
+      "elevation_features": [
+        { "type": "hill", "x": 0.0, "z": 0.0, "radius_x": 24.0, "radius_z": 22.0, "height": 4.2 },
+        { "type": "hill", "x": -6.0, "z": -74.0, "radius_x": 45.0, "radius_z": 46.0, "height": -3.2 },
+        { "type": "hill", "x": 0.0, "z": -138.0, "radius_x": 30.0, "radius_z": 26.0, "height": 2.4 },
+        { "type": "hill", "x": -68.0, "z": -125.0, "radius_x": 44.0, "radius_z": 68.0, "height": 11.0 },
+        { "type": "hill", "x": 70.0, "z": -125.0, "radius_x": 44.0, "radius_z": 68.0, "height": 11.0 },
+        { "type": "hill", "x": 0.0, "z": -192.0, "radius_x": 62.0, "radius_z": 32.0, "height": 10.0 }
+      ],
+      "tee_box": { "center": [0.0, 0.0], "size": [14.0, 15.0], "rotation_deg": 0.0 },
+      "fairway_path": [
+        { "x": 24.0, "z": -115.0, "width": 12.0 },
+        { "x": 22.0, "z": -138.0, "width": 14.0 }
+      ],
+      "green": { "center": [0.0, -138.0], "radius_x": 17.5, "radius_z": 14.0, "rotation_deg": 6.0, "fringe_width": 2.6 },
+      "bunkers": [
+        { "center": [8.0, -160.0], "radius_x": 7.5, "radius_z": 5.5, "rotation_deg": -6.0 },
+        { "center": [-20.0, -145.0], "radius_x": 5.5, "radius_z": 7.0, "rotation_deg": 18.0 }
+      ],
+      "water_hazards": [
+        { "center": [-6.0, -74.0], "radius_x": 36.0, "radius_z": 38.0, "rotation_deg": -5.0 }
+      ],
+      "pipes": [
+        { "x": -24.0, "z": -128.0, "height": 8.0, "radius": 2.5 },
+        { "x": 28.0, "z": -155.0, "height": 9.5, "radius": 2.8 }
+      ],
+      "aerial_rings": [
+        { "x": -1.0, "y_offset": 19.0, "z": -76.0, "radius": 6.0, "points": 150, "label": "Lagoon Sky Ring!" }
+      ],
+      "tree_zones": [
+        { "x": -62.0, "z": -40.0, "radius": 28.0, "count": 18, "seed": 511 },
+        { "x": -68.0, "z": -130.0, "radius": 32.0, "count": 22, "seed": 512 },
+        { "x": 62.0, "z": -45.0, "radius": 28.0, "count": 18, "seed": 513 },
+        { "x": 68.0, "z": -135.0, "radius": 32.0, "count": 22, "seed": 514 },
+        { "x": 0.0, "z": -188.0, "radius": 44.0, "count": 28, "seed": 515 }
+      ]
+    },
+    {
+      "hole_number": 3,
+      "name": "Starlight Summit",
+      "par": 5,
+      "yardage": 496,
+      "description": "Big arcade rollers lead through a warp-pipe gate toward an elevated island-style green surrounded by giant toadstools.",
+      "bounds": {
+        "min_x": -155.0,
+        "max_x": 155.0,
+        "min_z": -515.0,
+        "max_z": 45.0
+      },
+      "tee": [0.0, 0.0],
+      "aim_target": [-12.0, -225.0],
+      "pin": [-10.0, -453.0],
+      "wind": { "speed_mph": 6.0, "direction_deg": 135.0 },
+      "water_level": -0.6,
+      "elevation_features": [
+        { "type": "hill", "x": 0.0, "z": 0.0, "radius_x": 26.0, "radius_z": 24.0, "height": 3.0 },
+        { "type": "hill", "x": -14.0, "z": -215.0, "radius_x": 64.0, "radius_z": 80.0, "height": 8.0 },
+        { "type": "hill", "x": -92.0, "z": -180.0, "radius_x": 54.0, "radius_z": 100.0, "height": 14.0 },
+        { "type": "hill", "x": 86.0, "z": -220.0, "radius_x": 56.0, "radius_z": 110.0, "height": 14.0 },
+        { "type": "hill", "x": 22.0, "z": -412.0, "radius_x": 32.0, "radius_z": 34.0, "height": -3.1 },
+        { "type": "hill", "x": -10.0, "z": -454.0, "radius_x": 36.0, "radius_z": 32.0, "height": 3.4 },
+        { "type": "hill", "x": -10.0, "z": -498.0, "radius_x": 72.0, "radius_z": 34.0, "height": 12.0 }
+      ],
+      "tee_box": { "center": [0.0, 0.0], "size": [15.0, 17.0], "rotation_deg": -4.0 },
+      "fairway_path": [
+        { "x": -2.0, "z": -38.0, "width": 18.0 },
+        { "x": -8.0, "z": -125.0, "width": 25.0 },
+        { "x": -14.0, "z": -215.0, "width": 28.0 },
+        { "x": -12.0, "z": -305.0, "width": 26.0 },
+        { "x": -16.0, "z": -388.0, "width": 24.0 },
+        { "x": -14.0, "z": -430.0, "width": 20.0 }
+      ],
+      "green": { "center": [-10.0, -454.0], "radius_x": 18.5, "radius_z": 15.5, "rotation_deg": 10.0, "fringe_width": 2.8 },
+      "bunkers": [
+        { "center": [-38.0, -230.0], "radius_x": 7.0, "radius_z": 10.5, "rotation_deg": -10.0 },
+        { "center": [12.0, -320.0], "radius_x": 7.5, "radius_z": 9.5, "rotation_deg": 14.0 },
+        { "center": [-32.0, -454.0], "radius_x": 6.5, "radius_z": 9.0, "rotation_deg": 8.0 }
+      ],
+      "water_hazards": [
+        { "center": [22.0, -412.0], "radius_x": 26.0, "radius_z": 27.0, "rotation_deg": 12.0 }
+      ],
+      "pipes": [
+        { "x": -34.0, "z": -160.0, "height": 9.0, "radius": 2.7 },
+        { "x": 14.0, "z": -160.0, "height": 9.0, "radius": 2.7 },
+        { "x": -34.0, "z": -425.0, "height": 10.0, "radius": 2.8 }
+      ],
+      "aerial_rings": [
+        { "x": -10.0, "y_offset": 18.0, "z": -155.0, "radius": 6.5, "points": 100, "label": "Warp Gate Ring!" },
+        { "x": -14.0, "y_offset": 16.0, "z": -365.0, "radius": 6.0, "points": 150, "label": "Summit Star Ring!" }
+      ],
+      "tree_zones": [
+        { "x": -62.0, "z": -65.0, "radius": 30.0, "count": 20, "seed": 521 },
+        { "x": -78.0, "z": -190.0, "radius": 36.0, "count": 26, "seed": 522 },
+        { "x": -74.0, "z": -330.0, "radius": 36.0, "count": 24, "seed": 523 },
+        { "x": 60.0, "z": -75.0, "radius": 30.0, "count": 20, "seed": 524 },
+        { "x": 70.0, "z": -215.0, "radius": 36.0, "count": 26, "seed": 525 },
+        { "x": 66.0, "z": -345.0, "radius": 34.0, "count": 22, "seed": 526 },
+        { "x": -10.0, "z": -494.0, "radius": 46.0, "count": 30, "seed": 527 }
+      ]
+    }
+  ]
+}

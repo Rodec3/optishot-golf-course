@@ -1,0 +1,54 @@
+{
+  "course_name": "Long Drive Championship",
+  "subtitle": "5-Shot Distance Grid",
+  "theme": "realistic",
+  "mode": "long_drive",
+  "shots_per_round": 5,
+  "version": "1.0",
+  "stimpmeter": 10.0,
+  "default_environment": "golden",
+  "holes": [
+    {
+      "hole_number": 1,
+      "name": "Championship Grid",
+      "par": 5,
+      "yardage": 400,
+      "description": "5-shot Long Drive Championship! Keep your drive inside the 55-yard-wide grid to record your longest bomb.",
+      "bounds": {
+        "min_x": -115.0,
+        "max_x": 115.0,
+        "min_z": -420.0,
+        "max_z": 35.0
+      },
+      "tee": [0.0, 0.0],
+      "aim_target": [0.0, -250.0],
+      "pin": [0.0, -365.0],
+      "wind": { "speed_mph": 5.0, "direction_deg": 0.0 },
+      "water_level": -6.0,
+      "elevation_features": [
+        { "type": "hill", "x": 0.0, "z": 0.0, "radius_x": 28.0, "radius_z": 24.0, "height": 4.2 },
+        { "type": "hill", "x": -95.0, "z": -200.0, "radius_x": 45.0, "radius_z": 190.0, "height": 11.0 },
+        { "type": "hill", "x": 95.0, "z": -200.0, "radius_x": 45.0, "radius_z": 190.0, "height": 11.0 },
+        { "type": "hill", "x": 0.0, "z": -395.0, "radius_x": 110.0, "radius_z": 38.0, "height": 12.0 }
+      ],
+      "tee_box": { "center": [0.0, 0.0], "size": [18.0, 14.0], "rotation_deg": 0.0 },
+      "fairway_path": [
+        { "x": 0.0, "z": -20.0, "width": 25.0 },
+        { "x": 0.0, "z": -200.0, "width": 26.0 },
+        { "x": 0.0, "z": -365.0, "width": 26.0 }
+      ],
+      "green": { "center": [0.0, -395.0], "radius_x": 5.0, "radius_z": 5.0, "rotation_deg": 0.0, "fringe_width": 1.0 },
+      "bunkers": [],
+      "water_hazards": [],
+      "long_drive_grid_half_width_m": 25.5,
+      "tree_zones": [
+        { "x": -82.0, "z": -85.0, "radius": 28.0, "count": 24, "seed": 801 },
+        { "x": -82.0, "z": -205.0, "radius": 32.0, "count": 26, "seed": 802 },
+        { "x": -82.0, "z": -325.0, "radius": 32.0, "count": 26, "seed": 803 },
+        { "x": 82.0, "z": -85.0, "radius": 28.0, "count": 24, "seed": 804 },
+        { "x": 82.0, "z": -205.0, "radius": 32.0, "count": 26, "seed": 805 },
+        { "x": 82.0, "z": -325.0, "radius": 32.0, "count": 26, "seed": 806 }
+      ]
+    }
+  ]
+}

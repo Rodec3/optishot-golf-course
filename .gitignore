@@ -1,0 +1,14 @@
+# Godot 4 generated cache & local state
+.godot/
+*.tmp
+
+# Python caches & virtual environments
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+
+# OS & editor clutter
+.DS_Store
+Thumbs.db
+*.swp

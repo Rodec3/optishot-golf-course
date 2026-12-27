@@ -1,0 +1,160 @@
+{
+  "course_name": "Closest to the Pin Shootout",
+  "subtitle": "5-Shot Precision Challenge",
+  "theme": "realistic",
+  "mode": "closest_to_pin",
+  "shots_per_round": 5,
+  "version": "1.0",
+  "stimpmeter": 10.5,
+  "default_environment": "golden",
+  "holes": [
+    {
+      "hole_number": 1,
+      "name": "85 yd Wedge Dart",
+      "par": 3,
+      "yardage": 85,
+      "description": "Shot 1 of 5: Dial in your wedge distance to a tucked front pin.",
+      "bounds": { "min_x": -85.0, "max_x": 85.0, "min_z": -140.0, "max_z": 35.0 },
+      "tee": [0.0, 0.0],
+      "aim_target": [0.0, -77.7],
+      "pin": [0.0, -77.7],
+      "wind": { "speed_mph": 3.5, "direction_deg": 45.0 },
+      "water_level": -4.0,
+      "elevation_features": [
+        { "type": "hill", "x": 0.0, "z": 0.0, "radius_x": 20.0, "radius_z": 20.0, "height": 2.0 },
+        { "type": "hill", "x": 0.0, "z": -78.0, "radius_x": 28.0, "radius_z": 26.0, "height": 2.2 },
+        { "type": "hill", "x": 0.0, "z": -125.0, "radius_x": 65.0, "radius_z": 28.0, "height": 9.0 }
+      ],
+      "tee_box": { "center": [0.0, 0.0], "size": [14.0, 14.0], "rotation_deg": 0.0 },
+      "fairway_path": [{ "x": 0.0, "z": -30.0, "width": 16.0 }, { "x": 0.0, "z": -60.0, "width": 18.0 }],
+      "green": { "center": [0.0, -78.0], "radius_x": 16.0, "radius_z": 13.5, "rotation_deg": 0.0, "fringe_width": 2.5 },
+      "bunkers": [{ "center": [-17.0, -75.0], "radius_x": 5.5, "radius_z": 7.5, "rotation_deg": 10.0 }],
+      "water_hazards": [],
+      "tree_zones": [
+        { "x": -52.0, "z": -70.0, "radius": 28.0, "count": 24, "seed": 701 },
+        { "x": 52.0, "z": -70.0, "radius": 28.0, "count": 24, "seed": 702 },
+        { "x": 0.0, "z": -122.0, "radius": 44.0, "count": 32, "seed": 703 }
+      ]
+    },
+    {
+      "hole_number": 2,
+      "name": "125 yd Island Pitch",
+      "par": 3,
+      "yardage": 125,
+      "description": "Shot 2 of 5: Pitching wedge over calm water to a center pin.",
+      "bounds": { "min_x": -95.0, "max_x": 95.0, "min_z": -180.0, "max_z": 35.0 },
+      "tee": [0.0, 0.0],
+      "aim_target": [0.0, -114.3],
+      "pin": [0.0, -114.3],
+      "wind": { "speed_mph": 5.5, "direction_deg": -70.0 },
+      "water_level": -0.4,
+      "elevation_features": [
+        { "type": "hill", "x": 0.0, "z": 0.0, "radius_x": 22.0, "radius_z": 20.0, "height": 3.2 },
+        { "type": "hill", "x": 0.0, "z": -60.0, "radius_x": 42.0, "radius_z": 38.0, "height": -3.0 },
+        { "type": "hill", "x": 0.0, "z": -115.0, "radius_x": 28.0, "radius_z": 25.0, "height": 2.3 },
+        { "type": "hill", "x": 0.0, "z": -162.0, "radius_x": 65.0, "radius_z": 30.0, "height": 9.5 }
+      ],
+      "tee_box": { "center": [0.0, 0.0], "size": [14.0, 14.0], "rotation_deg": 0.0 },
+      "fairway_path": [],
+      "green": { "center": [0.0, -115.0], "radius_x": 16.5, "radius_z": 14.0, "rotation_deg": 0.0, "fringe_width": 2.5 },
+      "bunkers": [{ "center": [15.0, -124.0], "radius_x": 5.5, "radius_z": 7.0, "rotation_deg": -15.0 }],
+      "water_hazards": [{ "center": [0.0, -60.0], "radius_x": 36.0, "radius_z": 32.0, "rotation_deg": 0.0 }],
+      "tree_zones": [
+        { "x": -62.0, "z": -95.0, "radius": 30.0, "count": 24, "seed": 711 },
+        { "x": 62.0, "z": -95.0, "radius": 30.0, "count": 24, "seed": 712 },
+        { "x": 0.0, "z": -158.0, "radius": 45.0, "count": 32, "seed": 713 }
+      ]
+    },
+    {
+      "hole_number": 3,
+      "name": "155 yd Mid-Iron Classic",
+      "par": 3,
+      "yardage": 155,
+      "description": "Shot 3 of 5: 7-iron approach framed by twin greenside bunkers.",
+      "bounds": { "min_x": -105.0, "max_x": 105.0, "min_z": -210.0, "max_z": 35.0 },
+      "tee": [0.0, 0.0],
+      "aim_target": [2.0, -141.7],
+      "pin": [2.0, -141.7],
+      "wind": { "speed_mph": 7.0, "direction_deg": 85.0 },
+      "water_level": -4.0,
+      "elevation_features": [
+        { "type": "hill", "x": 0.0, "z": 0.0, "radius_x": 24.0, "radius_z": 22.0, "height": 4.5 },
+        { "type": "hill", "x": 2.0, "z": -142.0, "radius_x": 30.0, "radius_z": 28.0, "height": 2.6 },
+        { "type": "hill", "x": 0.0, "z": -192.0, "radius_x": 68.0, "radius_z": 32.0, "height": 10.5 }
+      ],
+      "tee_box": { "center": [0.0, 0.0], "size": [14.0, 15.0], "rotation_deg": 0.0 },
+      "fairway_path": [{ "x": 0.0, "z": -55.0, "width": 18.0 }, { "x": 2.0, "z": -115.0, "width": 20.0 }],
+      "green": { "center": [2.0, -142.0], "radius_x": 16.5, "radius_z": 13.5, "rotation_deg": 8.0, "fringe_width": 2.5 },
+      "bunkers": [
+        { "center": [-16.0, -138.0], "radius_x": 5.5, "radius_z": 8.0, "rotation_deg": 12.0 },
+        { "center": [20.0, -144.0], "radius_x": 5.5, "radius_z": 8.0, "rotation_deg": -12.0 }
+      ],
+      "water_hazards": [],
+      "tree_zones": [
+        { "x": -62.0, "z": -95.0, "radius": 32.0, "count": 26, "seed": 721 },
+        { "x": 62.0, "z": -95.0, "radius": 32.0, "count": 26, "seed": 722 },
+        { "x": 0.0, "z": -186.0, "radius": 45.0, "count": 32, "seed": 723 }
+      ]
+    },
+    {
+      "hole_number": 4,
+      "name": "175 yd Canyon Carry",
+      "par": 3,
+      "yardage": 175,
+      "description": "Shot 4 of 5: Downhill 6-iron into a wide amphitheater green.",
+      "bounds": { "min_x": -110.0, "max_x": 110.0, "min_z": -230.0, "max_z": 35.0 },
+      "tee": [0.0, 0.0],
+      "aim_target": [-4.0, -160.0],
+      "pin": [-4.0, -160.0],
+      "wind": { "speed_mph": 8.0, "direction_deg": 170.0 },
+      "water_level": -0.4,
+      "elevation_features": [
+        { "type": "hill", "x": 0.0, "z": 0.0, "radius_x": 26.0, "radius_z": 24.0, "height": 7.0 },
+        { "type": "hill", "x": 0.0, "z": -88.0, "radius_x": 45.0, "radius_z": 45.0, "height": -3.2 },
+        { "type": "hill", "x": -4.0, "z": -160.0, "radius_x": 32.0, "radius_z": 28.0, "height": 2.4 },
+        { "type": "hill", "x": 0.0, "z": -212.0, "radius_x": 72.0, "radius_z": 32.0, "height": 11.5 }
+      ],
+      "tee_box": { "center": [0.0, 0.0], "size": [14.0, 15.0], "rotation_deg": 0.0 },
+      "fairway_path": [{ "x": 24.0, "z": -145.0, "width": 12.0 }, { "x": 20.0, "z": -162.0, "width": 14.0 }],
+      "green": { "center": [-4.0, -160.0], "radius_x": 17.5, "radius_z": 14.0, "rotation_deg": -8.0, "fringe_width": 2.6 },
+      "bunkers": [{ "center": [-12.0, -180.0], "radius_x": 8.0, "radius_z": 5.5, "rotation_deg": 0.0 }],
+      "water_hazards": [{ "center": [-4.0, -88.0], "radius_x": 38.0, "radius_z": 38.0, "rotation_deg": 0.0 }],
+      "tree_zones": [
+        { "x": -68.0, "z": -115.0, "radius": 34.0, "count": 28, "seed": 731 },
+        { "x": 68.0, "z": -115.0, "radius": 34.0, "count": 28, "seed": 732 },
+        { "x": 0.0, "z": -206.0, "radius": 48.0, "count": 34, "seed": 733 }
+      ]
+    },
+    {
+      "hole_number": 5,
+      "name": "195 yd Hero Pin",
+      "par": 3,
+      "yardage": 195,
+      "description": "Shot 5 of 5: Long iron or hybrid to close out the shootout!",
+      "bounds": { "min_x": -115.0, "max_x": 115.0, "min_z": -250.0, "max_z": 35.0 },
+      "tee": [0.0, 0.0],
+      "aim_target": [6.0, -178.3],
+      "pin": [6.0, -178.3],
+      "wind": { "speed_mph": 6.5, "direction_deg": -25.0 },
+      "water_level": -4.0,
+      "elevation_features": [
+        { "type": "hill", "x": 0.0, "z": 0.0, "radius_x": 26.0, "radius_z": 24.0, "height": 4.8 },
+        { "type": "hill", "x": 6.0, "z": -178.0, "radius_x": 34.0, "radius_z": 30.0, "height": 3.0 },
+        { "type": "hill", "x": 0.0, "z": -230.0, "radius_x": 74.0, "radius_z": 34.0, "height": 11.0 }
+      ],
+      "tee_box": { "center": [0.0, 0.0], "size": [15.0, 15.0], "rotation_deg": 0.0 },
+      "fairway_path": [{ "x": 2.0, "z": -70.0, "width": 20.0 }, { "x": 5.0, "z": -145.0, "width": 22.0 }],
+      "green": { "center": [6.0, -178.0], "radius_x": 18.0, "radius_z": 15.0, "rotation_deg": 10.0, "fringe_width": 2.8 },
+      "bunkers": [
+        { "center": [-14.0, -175.0], "radius_x": 6.5, "radius_z": 8.5, "rotation_deg": 14.0 },
+        { "center": [26.0, -182.0], "radius_x": 6.0, "radius_z": 8.0, "rotation_deg": -10.0 }
+      ],
+      "water_hazards": [],
+      "tree_zones": [
+        { "x": -68.0, "z": -115.0, "radius": 34.0, "count": 28, "seed": 741 },
+        { "x": 68.0, "z": -115.0, "radius": 34.0, "count": 28, "seed": 742 },
+        { "x": 0.0, "z": -224.0, "radius": 48.0, "count": 34, "seed": 743 }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,137 @@
+{
+  "course_name": "Voxel Demolition",
+  "subtitle": "Gravity-Driven Building Smash",
+  "theme": "voxel",
+  "mode": "voxel_demolition",
+  "version": "2.0",
+  "stimpmeter": 10.0,
+  "default_environment": "golden",
+  "holes": [
+    {
+      "hole_number": 1,
+      "name": "Clocktower Keep (85 yds)",
+      "par": 4,
+      "yardage": 85,
+      "description": "Smash the 4-story Medieval Clocktower built from 1,000+ small beveled voxels! Knock out the stone base piers to tip and collapse the entire spire under gravity.",
+      "bounds": { "min_x": -90.0, "max_x": 90.0, "min_z": -175.0, "max_z": 35.0 },
+      "tee": [0.0, 0.0],
+      "aim_target": [0.0, -78.0],
+      "pin": [0.0, -78.0],
+      "wind": { "speed_mph": 3.0, "direction_deg": 15.0 },
+      "water_level": -5.0,
+      "elevation_features": [
+        { "type": "hill", "x": 0.0, "z": 0.0, "radius_x": 22.0, "radius_z": 20.0, "height": 2.0 },
+        { "type": "hill", "x": -72.0, "z": -95.0, "radius_x": 38.0, "radius_z": 90.0, "height": 10.0 },
+        { "type": "hill", "x": 72.0, "z": -95.0, "radius_x": 38.0, "radius_z": 90.0, "height": 10.0 },
+        { "type": "hill", "x": 0.0, "z": -155.0, "radius_x": 85.0, "radius_z": 30.0, "height": 11.0 }
+      ],
+      "tee_box": { "center": [0.0, 0.0], "size": [16.0, 14.0], "rotation_deg": 0.0 },
+      "fairway_path": [
+        { "x": 0.0, "z": -18.0, "width": 26.0 },
+        { "x": 0.0, "z": -110.0, "width": 32.0 }
+      ],
+      "green": { "center": [0.0, -155.0], "radius_x": 4.0, "radius_z": 4.0, "rotation_deg": 0.0, "fringe_width": 0.5 },
+      "bunkers": [],
+      "water_hazards": [],
+      "voxel_building": {
+        "style": "clocktower",
+        "x": 0.0,
+        "z": -78.0,
+        "voxel_size": 0.62,
+        "width": 13,
+        "depth": 13,
+        "height": 24,
+        "collapse_threshold": 0.28
+      },
+      "tree_zones": [
+        { "x": -60.0, "z": -50.0, "radius": 26.0, "count": 18, "seed": 901 },
+        { "x": 60.0, "z": -50.0, "radius": 26.0, "count": 18, "seed": 902 },
+        { "x": 0.0, "z": -142.0, "radius": 52.0, "count": 28, "seed": 903 }
+      ]
+    },
+    {
+      "hole_number": 2,
+      "name": "Glass Skyscraper (105 yds)",
+      "par": 5,
+      "yardage": 105,
+      "description": "A 6-story modern glass & steel skyscraper resting on ground-floor lobby columns. Blast out one side of the lobby to make the upper floors lean and pancake-collapse!",
+      "bounds": { "min_x": -100.0, "max_x": 100.0, "min_z": -205.0, "max_z": 35.0 },
+      "tee": [0.0, 0.0],
+      "aim_target": [0.0, -96.0],
+      "pin": [0.0, -96.0],
+      "wind": { "speed_mph": 4.0, "direction_deg": -35.0 },
+      "water_level": -5.0,
+      "elevation_features": [
+        { "type": "hill", "x": 0.0, "z": 0.0, "radius_x": 22.0, "radius_z": 20.0, "height": 2.2 },
+        { "type": "hill", "x": -78.0, "z": -110.0, "radius_x": 40.0, "radius_z": 95.0, "height": 11.0 },
+        { "type": "hill", "x": 78.0, "z": -110.0, "radius_x": 40.0, "radius_z": 95.0, "height": 11.0 },
+        { "type": "hill", "x": 0.0, "z": -178.0, "radius_x": 92.0, "radius_z": 32.0, "height": 12.0 }
+      ],
+      "tee_box": { "center": [0.0, 0.0], "size": [16.0, 14.0], "rotation_deg": 0.0 },
+      "fairway_path": [
+        { "x": 0.0, "z": -18.0, "width": 28.0 },
+        { "x": 0.0, "z": -130.0, "width": 36.0 }
+      ],
+      "green": { "center": [0.0, -178.0], "radius_x": 4.0, "radius_z": 4.0, "rotation_deg": 0.0, "fringe_width": 0.5 },
+      "bunkers": [],
+      "water_hazards": [],
+      "voxel_building": {
+        "style": "skyscraper",
+        "x": 0.0,
+        "z": -96.0,
+        "voxel_size": 0.62,
+        "width": 15,
+        "depth": 13,
+        "height": 26,
+        "collapse_threshold": 0.28
+      },
+      "tree_zones": [
+        { "x": -65.0, "z": -60.0, "radius": 28.0, "count": 20, "seed": 911 },
+        { "x": 65.0, "z": -60.0, "radius": 28.0, "count": 20, "seed": 912 },
+        { "x": 0.0, "z": -166.0, "radius": 58.0, "count": 32, "seed": 913 }
+      ]
+    },
+    {
+      "hole_number": 3,
+      "name": "Grand Castle Citadel (125 yds)",
+      "par": 6,
+      "yardage": 125,
+      "description": "Twin-turret Gothic voxel castle with a central skybridge keep. Take down both turrets to drop the bridge and golden spire into a heap of rubble!",
+      "bounds": { "min_x": -115.0, "max_x": 115.0, "min_z": -230.0, "max_z": 35.0 },
+      "tee": [0.0, 0.0],
+      "aim_target": [0.0, -114.0],
+      "pin": [0.0, -114.0],
+      "wind": { "speed_mph": 4.5, "direction_deg": 50.0 },
+      "water_level": -5.0,
+      "elevation_features": [
+        { "type": "hill", "x": 0.0, "z": 0.0, "radius_x": 24.0, "radius_z": 22.0, "height": 2.4 },
+        { "type": "hill", "x": -88.0, "z": -120.0, "radius_x": 42.0, "radius_z": 105.0, "height": 12.0 },
+        { "type": "hill", "x": 88.0, "z": -120.0, "radius_x": 42.0, "radius_z": 105.0, "height": 12.0 },
+        { "type": "hill", "x": 0.0, "z": -202.0, "radius_x": 96.0, "radius_z": 34.0, "height": 13.0 }
+      ],
+      "tee_box": { "center": [0.0, 0.0], "size": [16.0, 14.0], "rotation_deg": 0.0 },
+      "fairway_path": [
+        { "x": 0.0, "z": -18.0, "width": 30.0 },
+        { "x": 0.0, "z": -155.0, "width": 40.0 }
+      ],
+      "green": { "center": [0.0, -202.0], "radius_x": 4.0, "radius_z": 4.0, "rotation_deg": 0.0, "fringe_width": 0.5 },
+      "bunkers": [],
+      "water_hazards": [],
+      "voxel_building": {
+        "style": "citadel",
+        "x": 0.0,
+        "z": -114.0,
+        "voxel_size": 0.64,
+        "width": 21,
+        "depth": 13,
+        "height": 22,
+        "collapse_threshold": 0.28
+      },
+      "tree_zones": [
+        { "x": -72.0, "z": -75.0, "radius": 30.0, "count": 22, "seed": 921 },
+        { "x": 72.0, "z": -75.0, "radius": 30.0, "count": 22, "seed": 922 },
+        { "x": 0.0, "z": -190.0, "radius": 62.0, "count": 34, "seed": 923 }
+      ]
+    }
+  ]
+}

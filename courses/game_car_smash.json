@@ -1,0 +1,135 @@
+{
+  "course_name": "Car Smash — Chain Reaction",
+  "subtitle": "Multiplayer 10x20 Car Grid Demolition",
+  "theme": "realistic",
+  "mode": "car_grid",
+  "target_score": 500,
+  "version": "1.0",
+  "stimpmeter": 10.0,
+  "default_environment": "noon",
+  "holes": [
+    {
+      "hole_number": 1,
+      "name": "Classic Auto Lot (46–142 yds)",
+      "par": 3,
+      "yardage": 94,
+      "description": "10 wide x 20 deep lot of 5-color cars with a giant refill garage at the back! Hit matching color clusters for chain explosions — first player to reach the score limit wins!",
+      "bounds": { "min_x": -85.0, "max_x": 85.0, "min_z": -190.0, "max_z": 35.0 },
+      "tee": [0.0, 0.0],
+      "aim_target": [0.0, -86.0],
+      "pin": [0.0, -86.0],
+      "wind": { "speed_mph": 2.0, "direction_deg": 15.0 },
+      "water_level": -5.0,
+      "elevation_features": [
+        { "type": "hill", "x": 0.0, "z": 2.0, "radius_x": 22.0, "radius_z": 20.0, "height": 6.8 },
+        { "type": "hill", "x": -64.0, "z": -95.0, "radius_x": 34.0, "radius_z": 95.0, "height": 10.0 },
+        { "type": "hill", "x": 64.0, "z": -95.0, "radius_x": 34.0, "radius_z": 95.0, "height": 10.0 },
+        { "type": "hill", "x": 0.0, "z": -175.0, "radius_x": 88.0, "radius_z": 28.0, "height": 12.5 }
+      ],
+      "tee_box": { "center": [0.0, 0.0], "size": [16.0, 14.0], "rotation_deg": 0.0 },
+      "fairway_path": [
+        { "x": 0.0, "z": -12.0, "width": 26.0 },
+        { "x": 0.0, "z": -155.0, "width": 34.0 }
+      ],
+      "green": { "center": [0.0, -176.0], "radius_x": 4.0, "radius_z": 4.0, "rotation_deg": 0.0, "fringe_width": 0.5 },
+      "bunkers": [],
+      "water_hazards": [],
+      "car_grid": {
+        "x": 0.0,
+        "front_z": -42.0,
+        "cols": 10,
+        "rows": 20,
+        "cell_x": 3.2,
+        "cell_z": 4.6
+      },
+      "tree_zones": [
+        { "x": -58.0, "z": -55.0, "radius": 24.0, "count": 18, "seed": 811 },
+        { "x": 58.0, "z": -55.0, "radius": 24.0, "count": 18, "seed": 812 },
+        { "x": -58.0, "z": -125.0, "radius": 24.0, "count": 18, "seed": 813 },
+        { "x": 58.0, "z": -125.0, "radius": 24.0, "count": 18, "seed": 814 }
+      ]
+    },
+    {
+      "hole_number": 2,
+      "name": "Wedge Pitch Lot (36–124 yds)",
+      "par": 3,
+      "yardage": 80,
+      "description": "Tighter 10x20 wedge lot starting at 36 yards! Precision wedges trigger massive multi-car color chains.",
+      "bounds": { "min_x": -80.0, "max_x": 80.0, "min_z": -170.0, "max_z": 35.0 },
+      "tee": [0.0, 0.0],
+      "aim_target": [0.0, -73.0],
+      "pin": [0.0, -73.0],
+      "wind": { "speed_mph": 1.5, "direction_deg": -20.0 },
+      "water_level": -5.0,
+      "elevation_features": [
+        { "type": "hill", "x": 0.0, "z": 2.0, "radius_x": 20.0, "radius_z": 18.0, "height": 6.4 },
+        { "type": "hill", "x": -58.0, "z": -82.0, "radius_x": 30.0, "radius_z": 80.0, "height": 9.5 },
+        { "type": "hill", "x": 58.0, "z": -82.0, "radius_x": 30.0, "radius_z": 80.0, "height": 9.5 },
+        { "type": "hill", "x": 0.0, "z": -155.0, "radius_x": 82.0, "radius_z": 26.0, "height": 11.5 }
+      ],
+      "tee_box": { "center": [0.0, 0.0], "size": [16.0, 14.0], "rotation_deg": 0.0 },
+      "fairway_path": [
+        { "x": 0.0, "z": -12.0, "width": 24.0 },
+        { "x": 0.0, "z": -138.0, "width": 32.0 }
+      ],
+      "green": { "center": [0.0, -158.0], "radius_x": 4.0, "radius_z": 4.0, "rotation_deg": 0.0, "fringe_width": 0.5 },
+      "bunkers": [],
+      "water_hazards": [],
+      "car_grid": {
+        "x": 0.0,
+        "front_z": -33.0,
+        "cols": 10,
+        "rows": 20,
+        "cell_x": 3.0,
+        "cell_z": 4.3
+      },
+      "tree_zones": [
+        { "x": -54.0, "z": -48.0, "radius": 22.0, "count": 16, "seed": 821 },
+        { "x": 54.0, "z": -48.0, "radius": 22.0, "count": 16, "seed": 822 },
+        { "x": -54.0, "z": -110.0, "radius": 22.0, "count": 16, "seed": 823 },
+        { "x": 54.0, "z": -110.0, "radius": 22.0, "count": 16, "seed": 824 }
+      ]
+    },
+    {
+      "hole_number": 3,
+      "name": "Long Iron Lot (75–176 yds)",
+      "par": 3,
+      "yardage": 125,
+      "description": "Long-range 10x20 lot for mid & long irons! Drop your approach onto huge color clusters up to 176 yards out.",
+      "bounds": { "min_x": -95.0, "max_x": 95.0, "min_z": -225.0, "max_z": 35.0 },
+      "tee": [0.0, 0.0],
+      "aim_target": [0.0, -114.0],
+      "pin": [0.0, -114.0],
+      "wind": { "speed_mph": 3.5, "direction_deg": 30.0 },
+      "water_level": -5.0,
+      "elevation_features": [
+        { "type": "hill", "x": 0.0, "z": 2.0, "radius_x": 24.0, "radius_z": 22.0, "height": 7.6 },
+        { "type": "hill", "x": -70.0, "z": -120.0, "radius_x": 36.0, "radius_z": 110.0, "height": 11.5 },
+        { "type": "hill", "x": 70.0, "z": -120.0, "radius_x": 36.0, "radius_z": 110.0, "height": 11.5 },
+        { "type": "hill", "x": 0.0, "z": -210.0, "radius_x": 92.0, "radius_z": 30.0, "height": 13.5 }
+      ],
+      "tee_box": { "center": [0.0, 0.0], "size": [16.0, 14.0], "rotation_deg": 0.0 },
+      "fairway_path": [
+        { "x": 0.0, "z": -12.0, "width": 28.0 },
+        { "x": 0.0, "z": -190.0, "width": 36.0 }
+      ],
+      "green": { "center": [0.0, -210.0], "radius_x": 4.0, "radius_z": 4.0, "rotation_deg": 0.0, "fringe_width": 0.5 },
+      "bunkers": [],
+      "water_hazards": [],
+      "car_grid": {
+        "x": 0.0,
+        "front_z": -68.5,
+        "cols": 10,
+        "rows": 20,
+        "cell_x": 3.3,
+        "cell_z": 4.9
+      },
+      "tree_zones": [
+        { "x": -64.0, "z": -70.0, "radius": 26.0, "count": 20, "seed": 831 },
+        { "x": 64.0, "z": -70.0, "radius": 26.0, "count": 20, "seed": 832 },
+        { "x": -64.0, "z": -150.0, "radius": 26.0, "count": 20, "seed": 833 },
+        { "x": 64.0, "z": -150.0, "radius": 26.0, "count": 20, "seed": 834 }
+      ]
+    }
+  ]
+}

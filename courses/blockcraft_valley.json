@@ -1,0 +1,159 @@
+{
+  "course_name": "Blockcraft Valley",
+  "subtitle": "3-Hole Voxel Course",
+  "theme": "voxel",
+  "mode": "stroke_play",
+  "version": "1.0",
+  "stimpmeter": 10.0,
+  "default_environment": "noon",
+  "holes": [
+    {
+      "hole_number": 1,
+      "name": "Emerald Plains",
+      "par": 4,
+      "yardage": 352,
+      "description": "Terraced voxel hills surround a blocky emerald fairway. Carry the sand pit on the right to attack the stepped green.",
+      "bounds": {
+        "min_x": -125.0,
+        "max_x": 145.0,
+        "min_z": -385.0,
+        "max_z": 45.0
+      },
+      "tee": [0.0, 0.0],
+      "aim_target": [4.0, -210.0],
+      "pin": [22.0, -321.0],
+      "wind": { "speed_mph": 5.0, "direction_deg": 25.0 },
+      "water_level": -4.0,
+      "elevation_features": [
+        { "type": "hill", "x": 0.0, "z": 0.0, "radius_x": 24.0, "radius_z": 24.0, "height": 4.0 },
+        { "type": "hill", "x": -62.0, "z": -135.0, "radius_x": 45.0, "radius_z": 78.0, "height": 11.0 },
+        { "type": "hill", "x": 76.0, "z": -155.0, "radius_x": 46.0, "radius_z": 82.0, "height": 10.0 },
+        { "type": "hill", "x": 22.0, "z": -321.0, "radius_x": 34.0, "radius_z": 32.0, "height": 3.0 },
+        { "type": "hill", "x": -48.0, "z": -340.0, "radius_x": 42.0, "radius_z": 48.0, "height": 12.0 },
+        { "type": "hill", "x": 72.0, "z": -355.0, "radius_x": 48.0, "radius_z": 45.0, "height": 13.0 }
+      ],
+      "tee_box": { "center": [0.0, 0.0], "size": [14.0, 16.0], "rotation_deg": 0.0 },
+      "fairway_path": [
+        { "x": 0.0, "z": -34.0, "width": 17.0 },
+        { "x": 0.0, "z": -110.0, "width": 23.0 },
+        { "x": 4.0, "z": -190.0, "width": 25.0 },
+        { "x": 14.0, "z": -265.0, "width": 23.0 },
+        { "x": 20.0, "z": -302.0, "width": 19.0 }
+      ],
+      "green": { "center": [22.0, -321.0], "radius_x": 16.0, "radius_z": 14.0, "rotation_deg": 0.0, "fringe_width": 2.4 },
+      "bunkers": [
+        { "center": [24.0, -195.0], "radius_x": 7.5, "radius_z": 9.5, "rotation_deg": 0.0 },
+        { "center": [4.0, -312.0], "radius_x": 6.5, "radius_z": 7.5, "rotation_deg": 0.0 }
+      ],
+      "water_hazards": [],
+      "tree_zones": [
+        { "x": -52.0, "z": -60.0, "radius": 30.0, "count": 22, "seed": 401 },
+        { "x": -58.0, "z": -175.0, "radius": 34.0, "count": 28, "seed": 402 },
+        { "x": -48.0, "z": -295.0, "radius": 34.0, "count": 26, "seed": 403 },
+        { "x": 54.0, "z": -70.0, "radius": 30.0, "count": 22, "seed": 404 },
+        { "x": 64.0, "z": -195.0, "radius": 34.0, "count": 26, "seed": 405 },
+        { "x": 24.0, "z": -362.0, "radius": 44.0, "count": 32, "seed": 406 }
+      ]
+    },
+    {
+      "hole_number": 2,
+      "name": "Creeper Cove",
+      "par": 3,
+      "yardage": 156,
+      "description": "Hit your iron across a square pixelated lake onto a terraced voxel island green.",
+      "bounds": {
+        "min_x": -110.0,
+        "max_x": 110.0,
+        "min_z": -220.0,
+        "max_z": 40.0
+      },
+      "tee": [0.0, 0.0],
+      "aim_target": [0.0, -142.5],
+      "pin": [0.0, -142.5],
+      "wind": { "speed_mph": 6.5, "direction_deg": -40.0 },
+      "water_level": -0.4,
+      "elevation_features": [
+        { "type": "hill", "x": 0.0, "z": 0.0, "radius_x": 24.0, "radius_z": 22.0, "height": 4.0 },
+        { "type": "hill", "x": 0.0, "z": -78.0, "radius_x": 48.0, "radius_z": 48.0, "height": -3.4 },
+        { "type": "hill", "x": 0.0, "z": -143.0, "radius_x": 28.0, "radius_z": 26.0, "height": 2.4 },
+        { "type": "hill", "x": -70.0, "z": -115.0, "radius_x": 42.0, "radius_z": 70.0, "height": 12.0 },
+        { "type": "hill", "x": 72.0, "z": -120.0, "radius_x": 42.0, "radius_z": 70.0, "height": 12.0 },
+        { "type": "hill", "x": 0.0, "z": -198.0, "radius_x": 62.0, "radius_z": 30.0, "height": 10.0 }
+      ],
+      "tee_box": { "center": [0.0, 0.0], "size": [14.0, 14.0], "rotation_deg": 0.0 },
+      "fairway_path": [
+        { "x": 26.0, "z": -118.0, "width": 11.0 },
+        { "x": 24.0, "z": -142.0, "width": 13.0 }
+      ],
+      "green": { "center": [0.0, -143.0], "radius_x": 17.0, "radius_z": 14.0, "rotation_deg": 0.0, "fringe_width": 2.5 },
+      "bunkers": [
+        { "center": [-18.0, -155.0], "radius_x": 6.0, "radius_z": 7.0, "rotation_deg": 0.0 },
+        { "center": [12.0, -164.0], "radius_x": 7.0, "radius_z": 5.5, "rotation_deg": 0.0 }
+      ],
+      "water_hazards": [
+        { "center": [0.0, -78.0], "radius_x": 38.0, "radius_z": 40.0, "rotation_deg": 0.0 }
+      ],
+      "tree_zones": [
+        { "x": -62.0, "z": -45.0, "radius": 28.0, "count": 20, "seed": 411 },
+        { "x": -68.0, "z": -135.0, "radius": 32.0, "count": 24, "seed": 412 },
+        { "x": 62.0, "z": -50.0, "radius": 28.0, "count": 20, "seed": 413 },
+        { "x": 68.0, "z": -145.0, "radius": 32.0, "count": 24, "seed": 414 },
+        { "x": 0.0, "z": -194.0, "radius": 44.0, "count": 32, "seed": 415 }
+      ]
+    },
+    {
+      "hole_number": 3,
+      "name": "Obsidian Ridge",
+      "par": 5,
+      "yardage": 488,
+      "description": "Climb blocky canyon walls before descending toward a fortified lakeside voxel green.",
+      "bounds": {
+        "min_x": -155.0,
+        "max_x": 155.0,
+        "min_z": -505.0,
+        "max_z": 45.0
+      },
+      "tee": [0.0, 0.0],
+      "aim_target": [-10.0, -225.0],
+      "pin": [-14.0, -446.0],
+      "wind": { "speed_mph": 7.0, "direction_deg": 115.0 },
+      "water_level": -0.5,
+      "elevation_features": [
+        { "type": "hill", "x": 0.0, "z": 0.0, "radius_x": 26.0, "radius_z": 24.0, "height": 3.0 },
+        { "type": "hill", "x": -12.0, "z": -215.0, "radius_x": 62.0, "radius_z": 80.0, "height": 8.0 },
+        { "type": "hill", "x": -92.0, "z": -185.0, "radius_x": 52.0, "radius_z": 110.0, "height": 16.0 },
+        { "type": "hill", "x": 88.0, "z": -225.0, "radius_x": 54.0, "radius_z": 120.0, "height": 16.0 },
+        { "type": "hill", "x": 22.0, "z": -408.0, "radius_x": 32.0, "radius_z": 34.0, "height": -3.2 },
+        { "type": "hill", "x": -14.0, "z": -446.0, "radius_x": 34.0, "radius_z": 32.0, "height": 3.0 },
+        { "type": "hill", "x": -14.0, "z": -490.0, "radius_x": 70.0, "radius_z": 30.0, "height": 14.0 }
+      ],
+      "tee_box": { "center": [0.0, 0.0], "size": [15.0, 16.0], "rotation_deg": 0.0 },
+      "fairway_path": [
+        { "x": -2.0, "z": -38.0, "width": 18.0 },
+        { "x": -8.0, "z": -125.0, "width": 24.0 },
+        { "x": -12.0, "z": -215.0, "width": 27.0 },
+        { "x": -10.0, "z": -305.0, "width": 25.0 },
+        { "x": -18.0, "z": -385.0, "width": 23.0 },
+        { "x": -16.0, "z": -422.0, "width": 19.0 }
+      ],
+      "green": { "center": [-14.0, -446.0], "radius_x": 18.0, "radius_z": 15.0, "rotation_deg": 0.0, "fringe_width": 2.5 },
+      "bunkers": [
+        { "center": [-36.0, -230.0], "radius_x": 7.0, "radius_z": 10.0, "rotation_deg": 0.0 },
+        { "center": [10.0, -315.0], "radius_x": 7.5, "radius_z": 9.0, "rotation_deg": 0.0 },
+        { "center": [-36.0, -446.0], "radius_x": 6.5, "radius_z": 8.5, "rotation_deg": 0.0 }
+      ],
+      "water_hazards": [
+        { "center": [22.0, -408.0], "radius_x": 26.0, "radius_z": 28.0, "rotation_deg": 0.0 }
+      ],
+      "tree_zones": [
+        { "x": -64.0, "z": -70.0, "radius": 32.0, "count": 24, "seed": 421 },
+        { "x": -78.0, "z": -195.0, "radius": 36.0, "count": 28, "seed": 422 },
+        { "x": -74.0, "z": -335.0, "radius": 36.0, "count": 26, "seed": 423 },
+        { "x": 62.0, "z": -85.0, "radius": 32.0, "count": 24, "seed": 424 },
+        { "x": 72.0, "z": -220.0, "radius": 36.0, "count": 28, "seed": 425 },
+        { "x": 68.0, "z": -345.0, "radius": 34.0, "count": 24, "seed": 426 },
+        { "x": -14.0, "z": -486.0, "radius": 46.0, "count": 32, "seed": 427 }
+      ]
+    }
+  ]
+}
