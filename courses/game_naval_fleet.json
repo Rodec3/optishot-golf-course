@@ -1,0 +1,148 @@
+{
+  "course_name": "Naval Strike — Sink the Fleet",
+  "subtitle": "Multiplayer Battleship Ocean Challenge",
+  "theme": "realistic",
+  "mode": "naval_fleet",
+  "target_score": 500,
+  "version": "1.0",
+  "stimpmeter": 10.0,
+  "default_environment": "morning",
+  "holes": [
+    {
+      "hole_number": 1,
+      "name": "Anchor Bay (60–175 yds)",
+      "par": 3,
+      "yardage": 115,
+      "description": "7 anchored warships bobbing in the harbor! Hit decks to score and land the killing blow for massive Sink Bonuses. First player to reach the score limit wins!",
+      "bounds": { "min_x": -115.0, "max_x": 115.0, "min_z": -220.0, "max_z": 40.0 },
+      "tee": [0.0, 0.0],
+      "aim_target": [0.0, -108.0],
+      "pin": [0.0, -108.0],
+      "wind": { "speed_mph": 4.0, "direction_deg": 25.0 },
+      "water_level": 0.0,
+      "elevation_features": [
+        { "type": "hill", "x": 0.0, "z": 10.0, "radius_x": 32.0, "radius_z": 24.0, "height": 7.8 },
+        { "type": "depression", "x": 0.0, "z": -120.0, "radius_x": 105.0, "radius_z": 108.0, "height": -8.5 },
+        { "type": "hill", "x": -96.0, "z": -75.0, "radius_x": 32.0, "radius_z": 95.0, "height": 14.0 },
+        { "type": "hill", "x": 96.0, "z": -75.0, "radius_x": 32.0, "radius_z": 95.0, "height": 14.0 },
+        { "type": "hill", "x": -72.0, "z": -198.0, "radius_x": 45.0, "radius_z": 28.0, "height": 16.0 },
+        { "type": "hill", "x": 72.0, "z": -198.0, "radius_x": 45.0, "radius_z": 28.0, "height": 16.0 }
+      ],
+      "tee_box": { "center": [0.0, 0.0], "size": [18.0, 14.0], "rotation_deg": 0.0 },
+      "fairway_path": [
+        { "x": 0.0, "z": 6.0, "width": 16.0 },
+        { "x": 0.0, "z": -10.0, "width": 16.0 }
+      ],
+      "green": { "center": [0.0, 26.0], "radius_x": 3.0, "radius_z": 3.0, "rotation_deg": 0.0, "fringe_width": 0.4 },
+      "bunkers": [],
+      "water_hazards": [
+        { "center": [0.0, -120.0], "radius_x": 85.0, "radius_z": 92.0, "rotation_deg": 0.0 }
+      ],
+      "naval_fleet": {
+        "ships": [
+          { "class": "pt_boat", "x": -22.0, "z": -56.0, "yaw_deg": 18.0, "speed": 0.0 },
+          { "class": "pt_boat", "x": 24.0, "z": -64.0, "yaw_deg": -22.0, "speed": 0.0 },
+          { "class": "submarine", "x": -34.0, "z": -88.0, "yaw_deg": 10.0, "speed": 0.0 },
+          { "class": "destroyer", "x": 8.0, "z": -96.0, "yaw_deg": -12.0, "speed": 0.0 },
+          { "class": "submarine", "x": 38.0, "z": -112.0, "yaw_deg": -28.0, "speed": 0.0 },
+          { "class": "cruiser", "x": -24.0, "z": -130.0, "yaw_deg": 14.0, "speed": 0.0 },
+          { "class": "carrier", "x": 12.0, "z": -156.0, "yaw_deg": -6.0, "speed": 0.0 }
+        ]
+      },
+      "tree_zones": [
+        { "x": -92.0, "z": -50.0, "radius": 24.0, "count": 16, "seed": 611 },
+        { "x": 92.0, "z": -50.0, "radius": 24.0, "count": 16, "seed": 612 },
+        { "x": -88.0, "z": -140.0, "radius": 26.0, "count": 16, "seed": 613 },
+        { "x": 88.0, "z": -140.0, "radius": 26.0, "count": 16, "seed": 614 }
+      ]
+    },
+    {
+      "hole_number": 2,
+      "name": "Moving Convoy (65–185 yds)",
+      "par": 3,
+      "yardage": 125,
+      "description": "The enemy convoy is underway! Lead your shots as Patrol Boats, Submarines, Destroyers, and the Flagship Carrier cruise across the strait!",
+      "bounds": { "min_x": -120.0, "max_x": 120.0, "min_z": -230.0, "max_z": 40.0 },
+      "tee": [0.0, 0.0],
+      "aim_target": [0.0, -116.0],
+      "pin": [0.0, -116.0],
+      "wind": { "speed_mph": 5.5, "direction_deg": -35.0 },
+      "water_level": 0.0,
+      "elevation_features": [
+        { "type": "hill", "x": 0.0, "z": 10.0, "radius_x": 32.0, "radius_z": 24.0, "height": 8.4 },
+        { "type": "depression", "x": 0.0, "z": -125.0, "radius_x": 112.0, "radius_z": 112.0, "height": -9.0 },
+        { "type": "hill", "x": -102.0, "z": -85.0, "radius_x": 30.0, "radius_z": 100.0, "height": 15.0 },
+        { "type": "hill", "x": 102.0, "z": -85.0, "radius_x": 30.0, "radius_z": 100.0, "height": 15.0 }
+      ],
+      "tee_box": { "center": [0.0, 0.0], "size": [18.0, 14.0], "rotation_deg": 0.0 },
+      "fairway_path": [
+        { "x": 0.0, "z": 6.0, "width": 16.0 },
+        { "x": 0.0, "z": -10.0, "width": 16.0 }
+      ],
+      "green": { "center": [0.0, 26.0], "radius_x": 3.0, "radius_z": 3.0, "rotation_deg": 0.0, "fringe_width": 0.4 },
+      "bunkers": [],
+      "water_hazards": [
+        { "center": [0.0, -125.0], "radius_x": 92.0, "radius_z": 96.0, "rotation_deg": 0.0 }
+      ],
+      "naval_fleet": {
+        "ships": [
+          { "class": "pt_boat", "x": -15.0, "z": -62.0, "speed": 4.2, "patrol_min_x": -46.0, "patrol_max_x": 46.0 },
+          { "class": "submarine", "x": 22.0, "z": -84.0, "speed": 3.2, "patrol_min_x": -52.0, "patrol_max_x": 52.0 },
+          { "class": "destroyer", "x": -26.0, "z": -106.0, "speed": 2.8, "patrol_min_x": -56.0, "patrol_max_x": 56.0 },
+          { "class": "pt_boat", "x": 30.0, "z": -122.0, "speed": 4.6, "patrol_min_x": -54.0, "patrol_max_x": 54.0 },
+          { "class": "cruiser", "x": 0.0, "z": -140.0, "speed": 2.4, "patrol_min_x": -58.0, "patrol_max_x": 58.0 },
+          { "class": "carrier", "x": -18.0, "z": -166.0, "speed": 1.8, "patrol_min_x": -52.0, "patrol_max_x": 52.0 }
+        ]
+      },
+      "tree_zones": [
+        { "x": -98.0, "z": -55.0, "radius": 24.0, "count": 16, "seed": 621 },
+        { "x": 98.0, "z": -55.0, "radius": 24.0, "count": 16, "seed": 622 }
+      ]
+    },
+    {
+      "hole_number": 3,
+      "name": "Open Sea Armada (85–215 yds)",
+      "par": 3,
+      "yardage": 150,
+      "description": "Long-range battle fleet! Dial in mid-irons, hybrids, and fairway woods to sink 8 warships patrolling the open ocean.",
+      "bounds": { "min_x": -130.0, "max_x": 130.0, "min_z": -260.0, "max_z": 40.0 },
+      "tee": [0.0, 0.0],
+      "aim_target": [0.0, -138.0],
+      "pin": [0.0, -138.0],
+      "wind": { "speed_mph": 6.5, "direction_deg": 50.0 },
+      "water_level": 0.0,
+      "elevation_features": [
+        { "type": "hill", "x": 0.0, "z": 10.0, "radius_x": 34.0, "radius_z": 24.0, "height": 9.2 },
+        { "type": "depression", "x": 0.0, "z": -145.0, "radius_x": 124.0, "radius_z": 124.0, "height": -9.5 },
+        { "type": "hill", "x": -114.0, "z": -95.0, "radius_x": 30.0, "radius_z": 110.0, "height": 15.5 },
+        { "type": "hill", "x": 114.0, "z": -95.0, "radius_x": 30.0, "radius_z": 110.0, "height": 15.5 }
+      ],
+      "tee_box": { "center": [0.0, 0.0], "size": [18.0, 14.0], "rotation_deg": 0.0 },
+      "fairway_path": [
+        { "x": 0.0, "z": 6.0, "width": 16.0 },
+        { "x": 0.0, "z": -10.0, "width": 16.0 }
+      ],
+      "green": { "center": [0.0, 26.0], "radius_x": 3.0, "radius_z": 3.0, "rotation_deg": 0.0, "fringe_width": 0.4 },
+      "bunkers": [],
+      "water_hazards": [
+        { "center": [0.0, -145.0], "radius_x": 102.0, "radius_z": 110.0, "rotation_deg": 0.0 }
+      ],
+      "naval_fleet": {
+        "ships": [
+          { "class": "pt_boat", "x": -28.0, "z": -78.0, "yaw_deg": 14.0, "speed": 2.4, "patrol_min_x": -54.0, "patrol_max_x": 20.0 },
+          { "class": "pt_boat", "x": 32.0, "z": -84.0, "yaw_deg": -16.0, "speed": 2.4, "patrol_min_x": -18.0, "patrol_max_x": 56.0 },
+          { "class": "submarine", "x": 0.0, "z": -104.0, "yaw_deg": 8.0, "speed": 0.0 },
+          { "class": "destroyer", "x": -38.0, "z": -126.0, "yaw_deg": 18.0, "speed": 1.8, "patrol_min_x": -62.0, "patrol_max_x": -6.0 },
+          { "class": "destroyer", "x": 38.0, "z": -132.0, "yaw_deg": -18.0, "speed": 1.8, "patrol_min_x": 6.0, "patrol_max_x": 62.0 },
+          { "class": "cruiser", "x": -14.0, "z": -160.0, "yaw_deg": 6.0, "speed": 1.6, "patrol_min_x": -56.0, "patrol_max_x": 56.0 },
+          { "class": "cruiser", "x": 34.0, "z": -176.0, "yaw_deg": -12.0, "speed": 0.0 },
+          { "class": "carrier", "x": -6.0, "z": -194.0, "yaw_deg": 0.0, "speed": 1.4, "patrol_min_x": -52.0, "patrol_max_x": 52.0 }
+        ]
+      },
+      "tree_zones": [
+        { "x": -108.0, "z": -60.0, "radius": 24.0, "count": 16, "seed": 631 },
+        { "x": 108.0, "z": -60.0, "radius": 24.0, "count": 16, "seed": 632 }
+      ]
+    }
+  ]
+}

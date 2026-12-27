@@ -45,6 +45,13 @@ const CATALOG_COURSES := [
 
 const CATALOG_GAMES := [
 	{
+		"title": "Naval Strike — Sink the Fleet",
+		"badge": "1-4 Players",
+		"description": "Sink warships out in the ocean! Score deck hits & huge Sink Bonuses to reach the goal!",
+		"path": "res://courses/game_naval_fleet.json",
+		"accent": Color(0.10, 0.38, 0.56),
+	},
+	{
 		"title": "Car Smash — Chain Reaction",
 		"badge": "1-4 Players",
 		"description": "Blast a 10x20 grid of 5-color cars! Matching colors chain-explode & refill from the garage!",
@@ -89,6 +96,7 @@ const CATALOG_GAMES := [
 ]
 
 const CAR_SCORE_LIMITS: PackedInt32Array = [250, 500, 1000, 2000]
+const NAVAL_SCORE_LIMITS: PackedInt32Array = [300, 500, 800, 1200]
 
 const DART_PLAYER_COLORS: Array[Color] = [
 	Color(0.32, 0.84, 1.0),
@@ -165,6 +173,17 @@ var car_turn_points: int = 0
 var car_last_hit_info: Dictionary = {}
 var car_winner_idx: int = -1
 
+# Multiplayer Naval Strike (Sink the Fleet) state
+var naval_player_count: int = 2
+var naval_shots_per_turn: int = 1
+var naval_score_limit_idx: int = 1 # Default 500 pts
+var naval_players: Array = []
+var naval_active_player_idx: int = 0
+var naval_shot_in_turn: int = 1
+var naval_turn_points: int = 0
+var naval_last_hit_info: Dictionary = {}
+var naval_winner_idx: int = -1
+
 
 func _ready() -> void:
 	course = CourseDataScript.new()
@@ -188,6 +207,7 @@ func _ready() -> void:
 	ball.voxel_building_hit.connect(_on_voxel_building_hit)
 	ball.dartboard_hit.connect(_on_dartboard_hit)
 	ball.car_grid_hit.connect(_on_car_grid_hit)
+	ball.naval_ship_hit.connect(_on_naval_ship_hit)
 
 	cam = GolfCameraScript.new()
 	cam.name = "GolfCamera"
@@ -249,6 +269,8 @@ func _load_course_file(path: String) -> void:
 		btn_prefix = "Board"
 	elif course.mode == "car_grid":
 		btn_prefix = "Lot"
+	elif course.mode == "naval_fleet":
+		btn_prefix = "Harbor"
 	hud.rebuild_hole_buttons(course.get_hole_count(), btn_prefix)
 
 	_reset_all_round_stats()
@@ -352,6 +374,9 @@ func _load_hole(index: int) -> void:
 	elif course.mode == "car_grid":
 		_reset_car_grid_match()
 		_connect_car_grid_signals()
+	elif course.mode == "naval_fleet":
+		_reset_naval_match()
+		_connect_naval_fleet_signals()
 
 	var tee_3d := course.get_tee_position_3d()
 	ball.place_at(tee_3d)
@@ -372,7 +397,10 @@ func _load_hole(index: int) -> void:
 	_refresh_hud_and_bridge()
 
 	var h := course.active_hole
-	if course.mode == "car_grid":
+	if course.mode == "naval_fleet":
+		var n_goal: int = NAVAL_SCORE_LIMITS[naval_score_limit_idx]
+		hud.show_toast("NAVAL STRIKE (First to %d) — Sink the fleet! Player 1's Turn (%dP)" % [n_goal, naval_player_count], 3.5)
+	elif course.mode == "car_grid":
 		var goal_pts: int = CAR_SCORE_LIMITS[car_score_limit_idx]
 		hud.show_toast("CAR SMASH (First to %d) — Player 1's Turn! (%dP)" % [goal_pts, car_player_count], 3.4)
 	elif course.mode == "dartboard":
@@ -401,6 +429,7 @@ func _execute_shot(packet: Dictionary, source_label: String) -> void:
 	shot_ring_points = 0
 	dart_last_hit_info = {}
 	car_last_hit_info = {}
+	naval_last_hit_info = {}
 	course_builder.reset_aerial_rings_for_shot()
 
 	var selected_club_id := str(ShotModelScript.CLUBS[current_club_idx]["id"])
@@ -561,8 +590,57 @@ func _on_car_grid_hit(info: Dictionary) -> void:
 	_refresh_hud_and_bridge()
 
 
+func _on_naval_ship_hit(info: Dictionary) -> void:
+	if course.mode != "naval_fleet" or naval_players.is_empty():
+		return
+	naval_last_hit_info = info
+	var pl: Dictionary = naval_players[naval_active_player_idx]
+	var pts: int = int(info.get("points", 0))
+	var ship_title: String = str(info.get("ship_title", "Ship"))
+	var sunk_now: bool = bool(info.get("sunk", false))
+	var is_crit: bool = bool(info.get("is_crit", false))
+	var hp_left: int = int(info.get("hp_left", 0))
+	var ship_pos: Vector3 = info.get("ship_pos", info["hit_pos"])
+	var goal_pts: int = NAVAL_SCORE_LIMITS[naval_score_limit_idx]
+
+	var shake: float = 0.72 if sunk_now else (0.34 if is_crit else 0.22)
+	cam.focus_on_impact(ship_pos + Vector3(0.0, 2.2, 0.0), shake, Vector3(0.0, 14.0, 26.0))
+
+	pl["score"] = int(pl["score"]) + pts
+	pl["hits"] = int(pl["hits"]) + 1
+	if sunk_now:
+		pl["ships_sunk"] = int(pl["ships_sunk"]) + 1
+	naval_turn_points += pts
+
+	var new_score: int = int(pl["score"])
+	if new_score >= goal_pts:
+		naval_winner_idx = naval_active_player_idx
+		hole_completed = true
+		hud.show_toast("%s WINS!!  %s %s (+%d) -> %d PTS!" % [
+			str(pl["name"]).to_upper(),
+			ship_title.to_upper(),
+			"SUNK!!" if sunk_now else "HIT!",
+			pts,
+			new_score,
+		], 4.6)
+	elif sunk_now:
+		hud.show_toast("%s SUNK THE %s!!  +%d PTS  (%d / %d)" % [
+			str(pl["name"]).to_upper(), ship_title.to_upper(), pts, new_score, goal_pts
+		], 3.5)
+	elif is_crit:
+		hud.show_toast("%s: DIRECT CITADEL HIT on %s! +%d PTS (%d HP left)" % [
+			str(pl["name"]), ship_title, pts, hp_left
+		], 2.8)
+	else:
+		hud.show_toast("%s: HIT %s! +%d PTS (%d HP left)" % [
+			str(pl["name"]), ship_title, pts, hp_left
+		], 2.6)
+
+	_refresh_hud_and_bridge()
+
+
 func _on_ball_bounced(_pos: Vector3, surface: int, carry_m: float) -> void:
-	if course.mode in ["voxel_demolition", "dartboard", "car_grid"]:
+	if course.mode in ["voxel_demolition", "dartboard", "car_grid", "naval_fleet"]:
 		return
 	if surface == CourseDataScript.Surface.WATER:
 		hud.show_toast("SPLASH! Water Hazard", 2.2)
@@ -577,6 +655,8 @@ func _on_shot_finished(result: Dictionary) -> void:
 	hud.update_shot_telemetry(result)
 
 	match course.mode:
+		"naval_fleet":
+			_handle_naval_shot_end(result)
 		"car_grid":
 			_handle_car_grid_shot_end(result)
 		"dartboard":
@@ -820,6 +900,9 @@ func _on_dart_players_changed(player_count: int) -> void:
 	elif course.mode == "car_grid":
 		car_player_count = clampi(player_count, 1, 4)
 		_load_hole(current_hole_idx)
+	elif course.mode == "naval_fleet":
+		naval_player_count = clampi(player_count, 1, 4)
+		_load_hole(current_hole_idx)
 
 
 func _on_dart_turn_mode_toggled() -> void:
@@ -833,15 +916,146 @@ func _on_dart_turn_mode_toggled() -> void:
 		car_shot_in_turn = mini(car_shot_in_turn, car_shots_per_turn)
 		_refresh_hud_and_bridge()
 		hud.show_toast("Turn mode: %d %s per turn" % [car_shots_per_turn, "Shot" if car_shots_per_turn == 1 else "Shots"], 2.0)
+	elif course.mode == "naval_fleet":
+		naval_shots_per_turn = 3 if naval_shots_per_turn == 1 else 1
+		naval_shot_in_turn = mini(naval_shot_in_turn, naval_shots_per_turn)
+		_refresh_hud_and_bridge()
+		hud.show_toast("Turn mode: %d %s per turn" % [naval_shots_per_turn, "Shot" if naval_shots_per_turn == 1 else "Shots"], 2.0)
 
 
 func _on_score_limit_cycled() -> void:
-	if course.mode != "car_grid":
+	if course.mode == "car_grid":
+		car_score_limit_idx = (car_score_limit_idx + 1) % CAR_SCORE_LIMITS.size()
+		var new_limit: int = CAR_SCORE_LIMITS[car_score_limit_idx]
+		hud.show_toast("Score Limit set to %d PTS — New Match!" % new_limit, 2.2)
+		_load_hole(current_hole_idx)
+	elif course.mode == "naval_fleet":
+		naval_score_limit_idx = (naval_score_limit_idx + 1) % NAVAL_SCORE_LIMITS.size()
+		var n_limit: int = NAVAL_SCORE_LIMITS[naval_score_limit_idx]
+		hud.show_toast("Naval Goal set to %d PTS — New Match!" % n_limit, 2.2)
+		_load_hole(current_hole_idx)
+
+
+func _reset_naval_match() -> void:
+	naval_players.clear()
+	for i in range(naval_player_count):
+		naval_players.append({
+			"name": "Player %d" % (i + 1),
+			"color": DART_PLAYER_COLORS[i % DART_PLAYER_COLORS.size()],
+			"score": 0,
+			"shots_taken": 0,
+			"hits": 0,
+			"ships_sunk": 0,
+		})
+	naval_active_player_idx = 0
+	naval_shot_in_turn = 1
+	naval_turn_points = 0
+	naval_last_hit_info = {}
+	naval_winner_idx = -1
+
+
+func _connect_naval_fleet_signals() -> void:
+	var nf := course_builder.active_naval_fleet
+	if nf == null:
 		return
-	car_score_limit_idx = (car_score_limit_idx + 1) % CAR_SCORE_LIMITS.size()
-	var new_limit: int = CAR_SCORE_LIMITS[car_score_limit_idx]
-	hud.show_toast("Score Limit set to %d PTS — New Match!" % new_limit, 2.2)
-	_load_hole(current_hole_idx)
+	if not nf.fleet_changed.is_connected(_on_naval_fleet_changed):
+		nf.fleet_changed.connect(_on_naval_fleet_changed)
+	if not nf.fleet_wave_cleared.is_connected(_on_naval_wave_cleared):
+		nf.fleet_wave_cleared.connect(_on_naval_wave_cleared)
+	hud.minimap.set_naval_fleet_snapshot(nf.get_fleet_snapshot())
+
+
+func _on_naval_fleet_changed() -> void:
+	if course_builder.active_naval_fleet != null:
+		hud.minimap.set_naval_fleet_snapshot(course_builder.active_naval_fleet.get_fleet_snapshot())
+
+
+func _on_naval_wave_cleared(new_wave: int) -> void:
+	if course.mode == "naval_fleet":
+		hud.show_toast("FLEET WIPED OUT!  WAVE %d REINFORCEMENTS DEPLOYED!" % new_wave, 3.2)
+		_refresh_hud_and_bridge()
+
+
+func _handle_naval_shot_end(_result: Dictionary) -> void:
+	if naval_players.is_empty():
+		return
+	var pl: Dictionary = naval_players[naval_active_player_idx]
+	pl["shots_taken"] = int(pl["shots_taken"]) + 1
+
+	if naval_last_hit_info.is_empty():
+		hud.show_toast("%s: SPLASH! Missed the fleet (0 pts)" % str(pl["name"]), 2.2)
+
+	# Let any sinking ship capsizing animation play out cleanly!
+	var nf := course_builder.active_naval_fleet
+	var wait_s: float = 0.0
+	while nf != null and nf.is_busy() and wait_s < 4.5:
+		await get_tree().create_timer(0.2).timeout
+		wait_s += 0.2
+		if course.mode != "naval_fleet":
+			return
+
+	if naval_winner_idx >= 0:
+		hole_completed = true
+		hud.set_shots_locked(true)
+		_refresh_hud_and_bridge()
+		await get_tree().create_timer(1.6).timeout
+		if hole_completed and course.mode == "naval_fleet":
+			_show_naval_summary(true)
+		return
+
+	await get_tree().create_timer(0.9).timeout
+	if course.mode != "naval_fleet" or hole_completed:
+		return
+
+	var goal_pts: int = NAVAL_SCORE_LIMITS[naval_score_limit_idx]
+	if naval_shot_in_turn < naval_shots_per_turn:
+		naval_shot_in_turn += 1
+	else:
+		var prev_name: String = str(pl["name"])
+		var prev_turn_pts: int = naval_turn_points
+		naval_active_player_idx = (naval_active_player_idx + 1) % naval_player_count
+		naval_shot_in_turn = 1
+		naval_turn_points = 0
+		var nxt_pl: Dictionary = naval_players[naval_active_player_idx]
+		if naval_player_count > 1:
+			hud.show_toast("%s +%d PTS  •  UP NEXT: %s!" % [prev_name, prev_turn_pts, str(nxt_pl["name"]).to_upper()], 2.6)
+		else:
+			hud.show_toast("Fire again — Race to %d PTS!" % goal_pts, 1.8)
+
+	ball.place_at(course.get_tee_position_3d())
+	hud.set_shots_locked(false)
+	cam.mode = GolfCameraScript.Mode.ADDRESS
+	_refresh_aim_and_camera(false)
+	_refresh_hud_and_bridge()
+
+
+func _show_naval_summary(is_final: bool) -> void:
+	var goal_pts: int = NAVAL_SCORE_LIMITS[naval_score_limit_idx]
+	var ranked: Array = naval_players.duplicate()
+	ranked.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return int(a["score"]) > int(b["score"]))
+
+	var rows: Array = []
+	for i in range(ranked.size()):
+		var pl: Dictionary = ranked[i]
+		rows.append("#%d  %s — %d / %d PTS  (Sunk: %d | Hits: %d / %d)" % [
+			i + 1,
+			str(pl["name"]),
+			int(pl["score"]),
+			goal_pts,
+			int(pl["ships_sunk"]),
+			int(pl["hits"]),
+			int(pl["shots_taken"]),
+		])
+
+	var summary := "First Admiral to %d points wins! Sink damaged ships for huge Sink Bonuses." % goal_pts
+	if is_final and naval_winner_idx >= 0 and naval_winner_idx < naval_players.size():
+		var w: Dictionary = naval_players[naval_winner_idx]
+		summary = "ADMIRAL VICTORY: %s with %d POINTS (%d ships sunk)!" % [
+			str(w["name"]).to_upper(), int(w["score"]), int(w["ships_sunk"])
+		]
+
+	var has_next := is_final and (current_hole_idx + 1 < course.get_hole_count())
+	hud.show_game_summary("Naval Strike — Race to %d" % goal_pts, rows, summary, has_next, "Next Harbor", "Rematch", not is_final)
 
 
 func _reset_car_grid_match() -> void:
@@ -1134,6 +1348,7 @@ func _toggle_scorecard() -> void:
 		hud.hide_scorecard()
 		return
 	match course.mode:
+		"naval_fleet": _show_naval_summary(hole_completed)
 		"car_grid": _show_car_grid_summary(hole_completed)
 		"dartboard": _show_darts_summary(hole_completed)
 		"target_range": _show_target_range_summary(hole_completed)
@@ -1162,6 +1377,8 @@ func _cycle_theme() -> void:
 	hud.minimap.rebuild_for_hole(course)
 	if course.mode == "car_grid":
 		_connect_car_grid_signals()
+	elif course.mode == "naval_fleet":
+		_connect_naval_fleet_signals()
 	# Keep ball seated cleanly on new terrain height
 	var bx := ball.global_position.x
 	var bz := ball.global_position.z
@@ -1178,7 +1395,7 @@ func _advance_next_hole() -> void:
 
 
 func _restart_round() -> void:
-	if course.mode in ["voxel_demolition", "dartboard", "car_grid"]:
+	if course.mode in ["voxel_demolition", "dartboard", "car_grid", "naval_fleet"]:
 		_load_hole(current_hole_idx)
 		return
 	_reset_all_round_stats()
@@ -1220,7 +1437,7 @@ func _auto_select_club() -> void:
 		var dist_yd := Vector2(ball.global_position.x - course.aim_target_2d.x, ball.global_position.z - course.aim_target_2d.y).length() * CourseDataScript.YARDS_PER_METER
 		current_club_idx = ShotModelScript.recommend_club_index(dist_yd + 14.0, CourseDataScript.Surface.TEE)
 		return
-	if course.mode == "car_grid":
+	if course.mode in ["car_grid", "naval_fleet"]:
 		var dist_yd := Vector2(ball.global_position.x - course.aim_target_2d.x, ball.global_position.z - course.aim_target_2d.y).length() * CourseDataScript.YARDS_PER_METER
 		current_club_idx = ShotModelScript.recommend_club_index(dist_yd, CourseDataScript.Surface.TEE)
 		return
@@ -1276,6 +1493,30 @@ func _refresh_hud_and_bridge() -> void:
 	}
 
 	match course.mode:
+		"naval_fleet":
+			var n_goal: int = NAVAL_SCORE_LIMITS[naval_score_limit_idx]
+			var nf := course_builder.active_naval_fleet
+			var alive_n: int = nf.get_alive_ship_count() if nf != null else 0
+			var total_n: int = nf.get_total_ship_count() if nf != null else 0
+			var wave_n: int = nf.wave_number if nf != null else 1
+			var cur_p_name := "Player 1"
+			var cur_p_score := 0
+			if not naval_players.is_empty():
+				var cp: Dictionary = naval_players[naval_active_player_idx]
+				cur_p_name = str(cp["name"])
+				cur_p_score = int(cp["score"])
+			hud_payload["headline"] = "%s  •  FIRST TO %d" % [str(h.get("name", "NAVAL STRIKE")).to_upper(), n_goal]
+			hud_payload["subline"] = "WAVE %d  |  SHIPS AFLOAT: %d / %d  |  SINK FOR BIG BONUS!" % [wave_n, alive_n, total_n]
+			hud_payload["status_line"] = "UP NOW: %s  (SHOT %d / %d)  •  TURN +%d" % [cur_p_name.to_upper(), naval_shot_in_turn, naval_shots_per_turn, naval_turn_points]
+			hud_payload["primary_metric_text"] = "%d SHIPS" % alive_n
+			hud_payload["secondary_metric_text"] = "%s: %d/%d" % [cur_p_name.to_upper(), cur_p_score, n_goal]
+			hud_payload["show_darts_board"] = true
+			hud_payload["show_score_limit_btn"] = true
+			hud_payload["dart_players"] = naval_players
+			hud_payload["dart_active_idx"] = naval_active_player_idx
+			hud_payload["dart_target_score"] = n_goal
+			hud_payload["darts_per_turn"] = naval_shots_per_turn
+			hud_payload["turn_mode_label"] = "%d Shots/Turn" % naval_shots_per_turn if naval_shots_per_turn > 1 else "1 Shot/Turn"
 		"car_grid":
 			var goal_pts: int = CAR_SCORE_LIMITS[car_score_limit_idx]
 			var cur_p_name := "Player 1"
@@ -1357,6 +1598,8 @@ func _refresh_hud_and_bridge() -> void:
 		active_pl_name = str(dart_players[dart_active_player_idx]["name"])
 	elif course.mode == "car_grid" and not car_players.is_empty():
 		active_pl_name = str(car_players[car_active_player_idx]["name"])
+	elif course.mode == "naval_fleet" and not naval_players.is_empty():
+		active_pl_name = str(naval_players[naval_active_player_idx]["name"])
 
 	bridge.game_state_snapshot = {
 		"course": course.course_name,

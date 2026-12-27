@@ -13,6 +13,7 @@ var _aim_yaw_rad: float = 0.0
 var _carry_m: float = 150.0
 var _show_aim: bool = true
 var _car_grid_snapshot: Dictionary = {}
+var _naval_fleet_snapshot: Array = []
 
 
 func _ready() -> void:
@@ -24,9 +25,15 @@ func set_car_grid_snapshot(snap: Dictionary) -> void:
 	queue_redraw()
 
 
+func set_naval_fleet_snapshot(ships: Array) -> void:
+	_naval_fleet_snapshot = ships
+	queue_redraw()
+
+
 func rebuild_for_hole(c: CourseData) -> void:
 	course = c
 	_car_grid_snapshot = {}
+	_naval_fleet_snapshot = []
 	if course == null:
 		return
 
@@ -152,6 +159,40 @@ func _draw() -> void:
 				var pt := _world_to_ui(wx, wz)
 				var car_col: Color = g_pal[cid]
 				draw_rect(Rect2(pt - Vector2(dot_w * 0.5, dot_h * 0.5), Vector2(dot_w, dot_h)), car_col, true)
+
+	# Draw live Naval Strike warships on the ocean radar
+	if not _naval_fleet_snapshot.is_empty():
+		var px_per_m_x: float = size.x / maxf(1.0, course.bounds_max_x - course.bounds_min_x)
+		var px_per_m_z: float = size.y / maxf(1.0, course.bounds_max_z - course.bounds_min_z)
+		for sh_item in _naval_fleet_snapshot:
+			var sh: Dictionary = sh_item
+			var sx: float = float(sh.get("x", 0.0))
+			var sz: float = float(sh.get("z", -100.0))
+			var yaw: float = float(sh.get("yaw", 0.0))
+			var half_l: float = maxf(4.5, float(sh.get("length", 18.0)) * 0.5 * px_per_m_x)
+			var half_w: float = maxf(2.4, float(sh.get("width", 5.5)) * 0.5 * px_per_m_z)
+			var hp: int = int(sh.get("hp", 1))
+			var max_hp: int = int(sh.get("max_hp", 1))
+			var is_sinking: bool = bool(sh.get("sinking", false))
+			var sc: Color = Color(0.92, 0.96, 1.0)
+			if is_sinking:
+				sc = Color(1.0, 0.25, 0.15, 0.65)
+			elif hp == 1:
+				sc = Color(1.0, 0.36, 0.28)
+			elif hp < max_hp:
+				sc = Color(1.0, 0.84, 0.24)
+			var center_pt := _world_to_ui(sx, sz)
+			var fwd := Vector2(cos(yaw), -sin(yaw))
+			var right := Vector2(-fwd.y, fwd.x)
+			var hull_poly := PackedVector2Array([
+				center_pt + fwd * (half_l * 1.15),
+				center_pt + fwd * (half_l * 0.45) + right * half_w,
+				center_pt - fwd * half_l + right * (half_w * 0.85),
+				center_pt - fwd * half_l - right * (half_w * 0.85),
+				center_pt + fwd * (half_l * 0.45) - right * half_w,
+			])
+			draw_colored_polygon(hull_poly, sc)
+			draw_polyline(hull_poly, Color(0.05, 0.08, 0.12), 1.1, true)
 
 	# Draw Mario warp pipes
 	for p in course.pipes:

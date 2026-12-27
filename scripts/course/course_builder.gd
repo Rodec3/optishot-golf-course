@@ -16,6 +16,7 @@ const CourseDataScript = preload("res://scripts/course/course_data.gd")
 const VoxelBuildingScript = preload("res://scripts/games/voxel_building.gd")
 const GolfDartboardScript = preload("res://scripts/games/golf_dartboard.gd")
 const CarGridArenaScript = preload("res://scripts/games/car_grid_arena.gd")
+const NavalFleetArenaScript = preload("res://scripts/games/naval_fleet_arena.gd")
 
 const TerrainRealisticShader = preload("res://shaders/terrain.gdshader")
 const TerrainVoxelShader = preload("res://shaders/terrain_voxel.gdshader")
@@ -40,6 +41,7 @@ var aim_ring_mesh: MeshInstance3D
 var active_voxel_building: VoxelBuilding
 var active_dartboard: GolfDartboard
 var active_car_grid: CarGridArena
+var active_naval_fleet: NavalFleetArena
 var active_aerial_rings: Array = [] # Array of { "node": Node3D, "pos": Vector3, "radius": float, "points": int, "label": String, "collected": bool }
 
 var _hole_container: Node3D
@@ -73,6 +75,7 @@ func build_hole(course: CourseData) -> void:
 	active_voxel_building = null
 	active_dartboard = null
 	active_car_grid = null
+	active_naval_fleet = null
 	active_aerial_rings.clear()
 
 	_build_terrain(course)
@@ -91,6 +94,7 @@ func build_hole(course: CourseData) -> void:
 	_build_voxel_building(course)
 	_build_dartboard(course)
 	_build_car_grid(course)
+	_build_naval_fleet(course)
 
 	set_green_grid_visible(_green_grid_visible)
 
@@ -140,6 +144,7 @@ func update_aim_guide(course: CourseData, ball_pos: Vector3, aim_yaw_rad: float,
 
 	var fwd := Vector3(sin(aim_yaw_rad), 0.0, -cos(aim_yaw_rad))
 	var clamped_dist := clampf(target_dist_m, 2.0, 290.0)
+	var has_water: bool = not course.water_hazards.is_empty()
 
 	aim_line_mesh.clear_surfaces()
 	aim_line_mesh.surface_begin(Mesh.PRIMITIVE_LINE_STRIP)
@@ -149,14 +154,18 @@ func update_aim_guide(course: CourseData, ball_pos: Vector3, aim_yaw_rad: float,
 		var d := frac * clamped_dist
 		var wx := ball_pos.x + fwd.x * d
 		var wz := ball_pos.z + fwd.z * d
-		var wy := course.get_height_at(wx, wz) + 0.14
-		aim_line_mesh.surface_add_vertex(Vector3(wx, wy, wz))
+		var wy := course.get_height_at(wx, wz)
+		if has_water:
+			wy = maxf(wy, course.water_level)
+		aim_line_mesh.surface_add_vertex(Vector3(wx, wy + 0.14, wz))
 	aim_line_mesh.surface_end()
 
 	var lx := ball_pos.x + fwd.x * clamped_dist
 	var lz := ball_pos.z + fwd.z * clamped_dist
-	var ly := course.get_height_at(lx, lz) + 0.08
-	aim_ring_mesh.global_position = Vector3(lx, ly, lz)
+	var ly := course.get_height_at(lx, lz)
+	if has_water:
+		ly = maxf(ly, course.water_level)
+	aim_ring_mesh.global_position = Vector3(lx, ly + 0.08, lz)
 	var ring_scale := clampf(clamped_dist * 0.018, 0.35, 3.6)
 	aim_ring_mesh.scale = Vector3(ring_scale, 1.0, ring_scale)
 
@@ -1172,6 +1181,16 @@ func _build_car_grid(course: CourseData) -> void:
 	var fz: float = float(course.car_grid_spec.get("front_z", -42.0))
 	var gh: float = course.get_height_at(cx, fz)
 	active_car_grid.build_from_spec(course.car_grid_spec, gh)
+
+
+func _build_naval_fleet(course: CourseData) -> void:
+	if course.naval_fleet_spec.is_empty():
+		return
+
+	active_naval_fleet = NavalFleetArenaScript.new()
+	active_naval_fleet.name = "NavalFleetArena"
+	_hole_container.add_child(active_naval_fleet)
+	active_naval_fleet.build_from_spec(course.naval_fleet_spec, course.water_level)
 
 
 func _create_aim_guide() -> void:

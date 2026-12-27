@@ -59,6 +59,7 @@ var targets: Array = []
 var voxel_building_spec: Dictionary = {}
 var dartboard_spec: Dictionary = {}
 var car_grid_spec: Dictionary = {}
+var naval_fleet_spec: Dictionary = {}
 var long_drive_grid_half_width_m: float = 25.5
 
 var tee_box_center: Vector2 = Vector2.ZERO
@@ -156,6 +157,7 @@ func select_hole(index: int) -> void:
 	voxel_building_spec = active_hole.get("voxel_building", {})
 	dartboard_spec = active_hole.get("dartboard", {})
 	car_grid_spec = active_hole.get("car_grid", {})
+	naval_fleet_spec = active_hole.get("naval_fleet", {})
 	long_drive_grid_half_width_m = float(active_hole.get("long_drive_grid_half_width_m", 25.5))
 
 	var tb: Dictionary = active_hole.get("tee_box", {})

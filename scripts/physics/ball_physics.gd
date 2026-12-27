@@ -10,6 +10,7 @@ signal aerial_ring_hit(ring_index: int, points: int, label: String)
 signal voxel_building_hit(info: Dictionary)
 signal dartboard_hit(info: Dictionary)
 signal car_grid_hit(info: Dictionary)
+signal naval_ship_hit(info: Dictionary)
 
 const CourseDataScript = preload("res://scripts/course/course_data.gd")
 
@@ -38,6 +39,7 @@ var spin_rad_s: Vector3 = Vector3.ZERO # 3D angular velocity vector (rad/s)
 var _voxel_hit_cooldown: float = 0.0
 var _dartboard_hit_this_shot: bool = false
 var _car_grid_hit_this_shot: bool = false
+var _naval_hit_this_shot: bool = false
 
 var _ball_mesh: MeshInstance3D
 var _shadow_mesh: MeshInstance3D
@@ -125,6 +127,7 @@ func launch_shot(launch_data: Dictionary, aim_yaw_rad: float) -> void:
 	_hit_oob = false
 	_dartboard_hit_this_shot = false
 	_car_grid_hit_this_shot = false
+	_naval_hit_this_shot = false
 	_last_dry_pos = global_position
 
 	var speed_mps := float(launch_data.get("ball_speed_mps", 45.0))
@@ -242,6 +245,9 @@ func _step_flight(dt: float) -> void:
 	# Check CarGridArena 10x20 car lot swept collision (Car Smash Chain Reaction)
 	_check_car_grid_collision(prev_pos, global_position)
 
+	# Check NavalFleetArena warships out in the ocean (Naval Strike)
+	_check_naval_fleet_collision(prev_pos, global_position)
+
 	# Check destructible VoxelBuilding collision (Voxel Demolition)
 	_check_voxel_building_collision()
 
@@ -257,6 +263,8 @@ func _step_flight(dt: float) -> void:
 			_carry_m = Vector2(pos.x - _start_pos.x, pos.z - _start_pos.z).length()
 		_hit_water = true
 		global_position.y = course.water_level
+		if course_builder != null and course_builder.active_naval_fleet != null:
+			course_builder.active_naval_fleet.spawn_water_splash(global_position)
 		_finish_shot(false)
 		return
 
@@ -477,6 +485,22 @@ func _check_car_grid_collision(prev_pos: Vector3, curr_pos: Vector3) -> void:
 		spin_rad_s *= 0.15
 		state = State.IN_FLIGHT
 		emit_signal("car_grid_hit", info)
+
+
+func _check_naval_fleet_collision(prev_pos: Vector3, curr_pos: Vector3) -> void:
+	if _naval_hit_this_shot or course_builder == null or course_builder.active_naval_fleet == null:
+		return
+	var info: Dictionary = course_builder.active_naval_fleet.check_ball_segment(prev_pos, curr_pos, velocity)
+	if bool(info.get("hit", false)):
+		_naval_hit_this_shot = true
+		var hit_pos: Vector3 = info["hit_pos"]
+		global_position = hit_pos
+		if not _has_bounced:
+			_has_bounced = true
+			_carry_m = Vector2(hit_pos.x - _start_pos.x, hit_pos.z - _start_pos.z).length()
+		velocity = info.get("new_velocity", Vector3(0.0, 3.5, 2.5))
+		spin_rad_s *= 0.2
+		emit_signal("naval_ship_hit", info)
 
 
 func _check_cup_interaction() -> bool:

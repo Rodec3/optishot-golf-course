@@ -752,7 +752,7 @@ func _make_catalog_card(item: Dictionary) -> Button:
 		emit_signal("catalog_item_selected", path)
 	, accent)
 	btn.alignment = HORIZONTAL_ALIGNMENT_LEFT
-	btn.custom_minimum_size = Vector2(0, 62)
+	btn.custom_minimum_size = Vector2(0, 54)
 	return btn
 
 

@@ -1,6 +1,6 @@
 # OptiShot Golf — Multi-Theme Courses & Arcade Golf Games (Godot 4)
 
-A modular 3D golf simulator built in **Godot 4 (Forward+ Vulkan)** featuring multiple visual course themes (**Realistic**, **Minecraft / Voxel**, and **Mario / Arcade**), **6 playable Golf Games** (including multiplayer **Car Smash — Chain Reaction**, **Golf Darts — Race to 200**, and gravity-driven **Voxel Demolition**), calibrated 240 Hz golf physics, and plug-and-play **OptiShot 2** integration.
+A modular 3D golf simulator built in **Godot 4 (Forward+ Vulkan)** featuring multiple visual course themes (**Realistic**, **Minecraft / Voxel**, and **Mario / Arcade**), **7 playable Golf Games** (including multiplayer **Naval Strike — Sink the Fleet**, **Car Smash — Chain Reaction**, **Golf Darts — Race to 200**, and gravity-driven **Voxel Demolition**), calibrated 240 Hz golf physics, and plug-and-play **OptiShot 2** integration.
 
 ---
 
@@ -15,18 +15,21 @@ Press **`Esc`** (or click **`COURSES & GAMES`** in the HUD) to switch anytime—
    - Vibrant cel-shaded checkerboard fairways, giant glossy green Warp Pipes, spotted red & 1-UP toadstool mushrooms, tropical lagoon water, and floating golden **Sky Rings** that award bonus arcade points mid-flight.
 
 ## Included Golf Games
-1. **Car Smash — Chain Reaction (`courses/game_car_smash.json`) — 1–4 Players**
+1. **Naval Strike — Sink the Fleet (`courses/game_naval_fleet.json`) — 1–4 Players**
+   - Fire golf shots off an elevated coastal cliff into an open ocean bay to sink **5 warship classes** (Patrol Boats, Submarines, Destroyers, Heavy Cruisers, and flagship Aircraft Carriers).
+   - Features deck fires & rising smoke on damaged hulls, dramatic capsizing & sinking animations, tall 3D ocean splashes on misses, live naval radar minimap, 3 harbors (**Anchor Bay**, **Moving Convoy**, **Open Sea Armada**), and configurable score limits (`300 / 500 / 800 / 1200` pts).
+2. **Car Smash — Chain Reaction (`courses/game_car_smash.json`) — 1–4 Players**
    - 10 wide × 20 deep parking lot packed with 200 randomly 5-colored 3D cars and a giant animated roll-up refill garage at the back.
    - Impacting a car triggers an 8-directional chain-reaction explosion across all adjacent matching-color cars for escalating combo points (`10, 15, 20…`), then opens the back garage door to drive in fresh random-colored cars. Configurable score limit (`250 / 500 / 1000 / 2000` pts), live color-coded minimap radar, and 3 distance lots.
-2. **Golf Darts — Race to 200 (`courses/game_dartboard.json`) — 1–4 Players**
+3. **Golf Darts — Race to 200 (`courses/game_dartboard.json`) — 1–4 Players**
    - Giant upright regulation 20-segment dartboard (`65 / 85 / 110 yds`) with exact Double/Triple/Bullseye scoring, sticky color-coded 3D dart pins, `3 Darts/Turn` or `1 Dart/Turn` mode, and live Race-to-200 progress bars.
-3. **Voxel Demolition (`courses/game_voxel_demolition.json`)**
+4. **Voxel Demolition (`courses/game_voxel_demolition.json`)**
    - 3 high-detail destructible 3D voxel buildings (**Clocktower Keep**, **Glass Skyscraper**, and **Grand Castle Citadel** — 1,400–1,600+ beveled voxels each) with gravity support collapse, floor load buckling, center-of-mass tipping, shattering toppling chunks, and piling rubble.
-4. **Target Shooting — Bullseye Challenge (`courses/game_target_range.json`)**
+5. **Target Shooting — Bullseye Challenge (`courses/game_target_range.json`)**
    - 10-shot Topgolf-style arena with **6 glowing concentric bullseye pads** (55–235 yds), **3 floating aerial sky rings**, and up to **4x combo streak multipliers**.
-5. **Closest to the Pin Shootout (`courses/game_closest_to_pin.json`)**
+6. **Closest to the Pin Shootout (`courses/game_closest_to_pin.json`)**
    - 5 sequential par-3 approaches (85–195 yds) scored by exact proximity in feet to the cup.
-6. **Long Drive Championship (`courses/game_long_drive.json`)**
+7. **Long Drive Championship (`courses/game_long_drive.json`)**
    - 5 drives into a 55-yard tournament grid corridor with distance lines every 25 yards (150–350 yds).
 
 ---
