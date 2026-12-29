@@ -28,6 +28,8 @@ const WaterArcadeShader = preload("res://shaders/water_arcade.gdshader")
 
 const FlagShader = preload("res://shaders/flag.gdshader")
 const GreenGridShader = preload("res://shaders/green_grid.gdshader")
+const FoliageRealisticShader = preload("res://shaders/foliage_realistic.gdshader")
+const BarkRealisticShader = preload("res://shaders/bark_realistic.gdshader")
 
 var terrain_mesh_instance: MeshInstance3D
 var water_mesh_instance: MeshInstance3D
@@ -86,6 +88,8 @@ func build_hole(course: CourseData) -> void:
 	_build_tee_markers(course)
 	_build_yardage_stakes(course)
 	_build_forest(course)
+	_build_grass_tufts(course)
+	_build_distant_mountains(course)
 	_build_theme_sky_props(course)
 	_build_pipes(course)
 	_build_aerial_rings(course)
@@ -174,44 +178,80 @@ func apply_environment_preset(world_env: WorldEnvironment, sun: DirectionalLight
 	if world_env == null or world_env.environment == null or sun == null:
 		return
 	var env := world_env.environment
-	var sky_mat: ProceduralSkyMaterial = null
-	if env.sky != null and env.sky.sky_material is ProceduralSkyMaterial:
-		sky_mat = env.sky.sky_material as ProceduralSkyMaterial
+	var sky_shader_mat: ShaderMaterial = null
+	var sky_proc_mat: ProceduralSkyMaterial = null
+	if env.sky != null and env.sky.sky_material is ShaderMaterial:
+		sky_shader_mat = env.sky.sky_material as ShaderMaterial
+	elif env.sky != null and env.sky.sky_material is ProceduralSkyMaterial:
+		sky_proc_mat = env.sky.sky_material as ProceduralSkyMaterial
+
+	var top_col: Color
+	var hor_col: Color
+	var gnd_col: Color
+	var cloud_lit: Color
+	var cloud_shd: Color
+	var halo_col: Color
+	var cloud_cov: float = 0.44
 
 	match preset:
 		"noon":
-			sun.rotation_degrees = Vector3(-62.0, -28.0, 0.0)
-			sun.light_color = Color(1.0, 0.98, 0.94)
-			sun.light_energy = 1.65
-			env.fog_light_color = Color(0.68, 0.85, 0.98)
-			env.fog_density = 0.00045
-			env.ambient_light_energy = 0.48
-			if sky_mat != null:
-				sky_mat.sky_top_color = Color(0.10, 0.54, 0.96) if theme == "arcade" else Color(0.18, 0.48, 0.86)
-				sky_mat.sky_horizon_color = Color(0.58, 0.88, 1.0) if theme == "arcade" else Color(0.66, 0.83, 0.96)
-				sky_mat.ground_horizon_color = Color(0.45, 0.72, 0.48)
+			sun.rotation_degrees = Vector3(-56.0, -32.0, 0.0)
+			sun.light_color = Color(1.0, 0.97, 0.92)
+			sun.light_energy = 1.90
+			env.fog_light_color = Color(0.66, 0.80, 0.94)
+			env.fog_sun_scatter = 0.22
+			env.fog_density = 0.00055
+			env.ambient_light_energy = 0.40
+			top_col = Color(0.10, 0.48, 0.90) if theme == "arcade" else Color(0.11, 0.34, 0.68)
+			hor_col = Color(0.56, 0.84, 0.98) if theme == "arcade" else Color(0.58, 0.76, 0.90)
+			gnd_col = Color(0.32, 0.44, 0.34)
+			cloud_lit = Color(1.0, 0.99, 0.97)
+			cloud_shd = Color(0.48, 0.58, 0.72)
+			halo_col = Color(1.0, 0.95, 0.84)
+			cloud_cov = 0.38 if theme == "realistic" else 0.12
 		"golden":
-			sun.rotation_degrees = Vector3(-18.0, -52.0, 0.0)
-			sun.light_color = Color(1.0, 0.78, 0.52)
-			sun.light_energy = 1.45
-			env.fog_light_color = Color(0.92, 0.74, 0.56)
-			env.fog_density = 0.0009
-			env.ambient_light_energy = 0.38
-			if sky_mat != null:
-				sky_mat.sky_top_color = Color(0.22, 0.36, 0.64)
-				sky_mat.sky_horizon_color = Color(0.96, 0.68, 0.44)
-				sky_mat.ground_horizon_color = Color(0.54, 0.44, 0.34)
+			sun.rotation_degrees = Vector3(-16.0, -54.0, 0.0)
+			sun.light_color = Color(1.0, 0.74, 0.46)
+			sun.light_energy = 1.65
+			env.fog_light_color = Color(0.88, 0.64, 0.45)
+			env.fog_sun_scatter = 0.48
+			env.fog_density = 0.00095
+			env.ambient_light_energy = 0.32
+			top_col = Color(0.16, 0.28, 0.54)
+			hor_col = Color(0.92, 0.58, 0.36)
+			gnd_col = Color(0.38, 0.30, 0.24)
+			cloud_lit = Color(1.0, 0.80, 0.56)
+			cloud_shd = Color(0.38, 0.34, 0.46)
+			halo_col = Color(1.0, 0.64, 0.30)
+			cloud_cov = 0.52 if theme == "realistic" else 0.18
 		_:
-			sun.rotation_degrees = Vector3(-36.0, -38.0, 0.0)
-			sun.light_color = Color(1.0, 0.95, 0.86)
-			sun.light_energy = 1.55
-			env.fog_light_color = Color(0.74, 0.85, 0.94)
-			env.fog_density = 0.00065
-			env.ambient_light_energy = 0.44
-			if sky_mat != null:
-				sky_mat.sky_top_color = Color(0.14, 0.54, 0.92) if theme == "arcade" else Color(0.20, 0.49, 0.82)
-				sky_mat.sky_horizon_color = Color(0.72, 0.89, 0.98)
-				sky_mat.ground_horizon_color = Color(0.50, 0.64, 0.49)
+			sun.rotation_degrees = Vector3(-34.0, -40.0, 0.0)
+			sun.light_color = Color(1.0, 0.94, 0.84)
+			sun.light_energy = 1.78
+			env.fog_light_color = Color(0.68, 0.80, 0.90)
+			env.fog_sun_scatter = 0.30
+			env.fog_density = 0.00078
+			env.ambient_light_energy = 0.36
+			top_col = Color(0.12, 0.48, 0.88) if theme == "arcade" else Color(0.14, 0.36, 0.68)
+			hor_col = Color(0.66, 0.86, 0.96) if theme == "arcade" else Color(0.62, 0.78, 0.90)
+			gnd_col = Color(0.32, 0.40, 0.34)
+			cloud_lit = Color(1.0, 0.97, 0.92)
+			cloud_shd = Color(0.46, 0.56, 0.68)
+			halo_col = Color(1.0, 0.88, 0.68)
+			cloud_cov = 0.45 if theme == "realistic" else 0.14
+
+	if sky_shader_mat != null:
+		sky_shader_mat.set_shader_parameter("sky_top_color", top_col)
+		sky_shader_mat.set_shader_parameter("sky_horizon_color", hor_col)
+		sky_shader_mat.set_shader_parameter("ground_horizon_color", gnd_col)
+		sky_shader_mat.set_shader_parameter("cloud_lit_color", cloud_lit)
+		sky_shader_mat.set_shader_parameter("cloud_shadow_color", cloud_shd)
+		sky_shader_mat.set_shader_parameter("sun_halo_color", halo_col)
+		sky_shader_mat.set_shader_parameter("cloud_coverage", cloud_cov)
+	elif sky_proc_mat != null:
+		sky_proc_mat.sky_top_color = top_col
+		sky_proc_mat.sky_horizon_color = hor_col
+		sky_proc_mat.ground_horizon_color = gnd_col
 
 
 func _build_terrain(course: CourseData) -> void:
@@ -222,9 +262,9 @@ func _build_terrain(course: CourseData) -> void:
 	var size_x := max_x - min_x
 	var size_z := max_z - min_z
 
-	var cell_m := 2.0 if course.theme == "voxel" else 2.2
-	var cols := clampi(int(size_x / cell_m), 96, 160)
-	var rows := clampi(int(size_z / cell_m), 96, 210)
+	var cell_m := 1.8 if course.theme == "realistic" else 2.0
+	var cols := clampi(int(size_x / cell_m), 110, 180)
+	var rows := clampi(int(size_z / cell_m), 110, 230)
 	var vert_count := (cols + 1) * (rows + 1)
 
 	var verts := PackedVector3Array()
@@ -243,7 +283,7 @@ func _build_terrain(course: CourseData) -> void:
 			var x := lerpf(min_x, max_x, u)
 			var y := course.get_height_at(x, z)
 			verts[idx] = Vector3(x, y, z)
-			normals[idx] = course.get_normal_at(x, z, 0.65 if course.theme == "voxel" else 0.5)
+			normals[idx] = course.get_normal_at(x, z, 0.65 if course.theme == "voxel" else 0.45)
 			uvs[idx] = Vector2(u, v)
 			idx += 1
 
@@ -275,7 +315,7 @@ func _build_terrain(course: CourseData) -> void:
 	var mesh := ArrayMesh.new()
 	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
 
-	var splat_res := 256
+	var splat_res := 512 if course.theme == "realistic" else 256
 	var splat_img := Image.create(splat_res, splat_res, false, Image.FORMAT_RGBA8)
 	for py in range(splat_res):
 		var v := (float(py) + 0.5) / float(splat_res)
@@ -301,6 +341,9 @@ func _build_terrain(course: CourseData) -> void:
 	mat.set_shader_parameter("tee_center", course.tee_box_center)
 	mat.set_shader_parameter("tee_half_size", course.tee_box_half_size)
 	mat.set_shader_parameter("tee_rot_rad", course.tee_box_rot_rad)
+	if course.theme == "realistic":
+		mat.set_shader_parameter("water_level", course.water_level)
+		mat.set_shader_parameter("has_water", 1.0 if not course.water_hazards.is_empty() else 0.0)
 
 	terrain_mesh_instance = MeshInstance3D.new()
 	terrain_mesh_instance.name = "Terrain"
@@ -318,8 +361,8 @@ func _build_water(course: CourseData) -> void:
 	var size_z := course.bounds_max_z - course.bounds_min_z
 	var plane := PlaneMesh.new()
 	plane.size = Vector2(size_x, size_z)
-	plane.subdivide_width = 24
-	plane.subdivide_depth = 24
+	plane.subdivide_width = 56
+	plane.subdivide_depth = 56
 
 	var mat := ShaderMaterial.new()
 	match course.theme:
@@ -595,38 +638,171 @@ func _build_forest(course: CourseData) -> void:
 	if not lollipops.is_empty(): _add_arcade_lollipop_multimeshes(lollipops)
 
 
+func _make_organic_conifer_bough_mesh(radius: float, height: float, seed_val: int) -> ArrayMesh:
+	## Sculpted jagged irregular pine bough skirt (NOT a smooth toy cone!)
+	## Uses fluted drooping branches and serrated outer foliage tips.
+	var segs: int = 18
+	var rings: int = 4
+	var verts := PackedVector3Array()
+	var norms := PackedVector3Array()
+	var uvs := PackedVector2Array()
+	var indices := PackedInt32Array()
+
+	# Apex tip vertex (index 0)
+	verts.append(Vector3(0.0, height * 0.52, 0.0))
+	norms.append(Vector3.UP)
+	uvs.append(Vector2(0.5, 0.0))
+
+	for r_idx in range(1, rings + 1):
+		var frac: float = float(r_idx) / float(rings)
+		var base_y: float = lerpf(height * 0.52, -height * 0.48, frac)
+		var base_r: float = radius * pow(frac, 0.85)
+		for s in range(segs):
+			var ang: float = (float(s) / float(segs)) * TAU
+			# Jagged irregular branch lobes & drooping outer tips
+			var lobe: float = 1.0 + 0.26 * sin(ang * 5.0 + float(seed_val) * 1.7 + frac * 2.1) \
+				+ 0.14 * cos(ang * 9.0 - float(seed_val) * 0.9)
+			var rr: float = base_r * lobe
+			var droop: float = -0.34 * frac * frac * maxf(0.0, lobe - 0.85)
+			var vx: float = cos(ang) * rr
+			var vz: float = sin(ang) * rr
+			var vy: float = base_y + droop
+			verts.append(Vector3(vx, vy, vz))
+			var n := Vector3(cos(ang) * 0.78, 0.55 - frac * 0.22, sin(ang) * 0.78).normalized()
+			norms.append(n)
+			uvs.append(Vector2(float(s) / float(segs), frac))
+
+	# Cap triangles from apex to ring 1 (Godot 4 CW front-face winding)
+	for s in range(segs):
+		var next_s: int = (s + 1) % segs
+		indices.append(0)
+		indices.append(1 + s)
+		indices.append(1 + next_s)
+
+	# Side rings
+	for r_idx in range(1, rings):
+		var row_a: int = 1 + (r_idx - 1) * segs
+		var row_b: int = 1 + r_idx * segs
+		for s in range(segs):
+			var next_s: int = (s + 1) % segs
+			var a0: int = row_a + s
+			var a1: int = row_a + next_s
+			var b0: int = row_b + s
+			var b1: int = row_b + next_s
+			indices.append(a0)
+			indices.append(b0)
+			indices.append(b1)
+			indices.append(a0)
+			indices.append(b1)
+			indices.append(a1)
+
+	var arrays: Array = []
+	arrays.resize(Mesh.ARRAY_MAX)
+	arrays[Mesh.ARRAY_VERTEX] = verts
+	arrays[Mesh.ARRAY_NORMAL] = norms
+	arrays[Mesh.ARRAY_TEX_UV] = uvs
+	arrays[Mesh.ARRAY_INDEX] = indices
+	var mesh := ArrayMesh.new()
+	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
+	return mesh
+
+
+func _make_organic_foliage_cluster_mesh(radius: float, seed_val: int) -> ArrayMesh:
+	## Sculpted lumpy multi-lobe deciduous leaf cluster (no smooth toy spheres!)
+	var rings: int = 8
+	var segs: int = 12
+	var verts := PackedVector3Array()
+	var norms := PackedVector3Array()
+	var uvs := PackedVector2Array()
+	var indices := PackedInt32Array()
+
+	for r in range(rings + 1):
+		var v: float = float(r) / float(rings)
+		var phi: float = v * PI
+		var sp: float = sin(phi)
+		var cp: float = cos(phi)
+		for s in range(segs + 1):
+			var u: float = float(s) / float(segs)
+			var theta: float = u * TAU
+			var dx: float = sp * cos(theta)
+			var dy: float = cp
+			var dz: float = sp * sin(theta)
+			var bump: float = 1.0 + 0.22 * sin(theta * 3.0 + phi * 2.5 + float(seed_val)) \
+				+ 0.14 * cos(theta * 5.0 - phi * 3.0 + float(seed_val) * 1.9)
+			var pos := Vector3(dx * radius * bump * 1.12, dy * radius * bump * 0.84, dz * radius * bump * 1.06)
+			verts.append(pos)
+			norms.append(Vector3(dx, dy * 1.1, dz).normalized())
+			uvs.append(Vector2(u, v))
+
+	var stride: int = segs + 1
+	for r in range(rings):
+		for s in range(segs):
+			var i00: int = r * stride + s
+			var i10: int = i00 + 1
+			var i01: int = (r + 1) * stride + s
+			var i11: int = i01 + 1
+			indices.append(i00)
+			indices.append(i01)
+			indices.append(i11)
+			indices.append(i00)
+			indices.append(i11)
+			indices.append(i10)
+
+	var arrays: Array = []
+	arrays.resize(Mesh.ARRAY_MAX)
+	arrays[Mesh.ARRAY_VERTEX] = verts
+	arrays[Mesh.ARRAY_NORMAL] = norms
+	arrays[Mesh.ARRAY_TEX_UV] = uvs
+	arrays[Mesh.ARRAY_INDEX] = indices
+	var mesh := ArrayMesh.new()
+	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
+	return mesh
+
+
+func _make_bark_material() -> ShaderMaterial:
+	var bm := ShaderMaterial.new()
+	bm.shader = BarkRealisticShader
+	return bm
+
+
+func _make_foliage_material(wind_str: float = 0.14, leaf_sc: float = 2.6, backlight: float = 0.36) -> ShaderMaterial:
+	var fm := ShaderMaterial.new()
+	fm.shader = FoliageRealisticShader
+	fm.set_shader_parameter("wind_strength", wind_str)
+	fm.set_shader_parameter("leaf_scale", leaf_sc)
+	fm.set_shader_parameter("backlight_strength", backlight)
+	return fm
+
+
 func _add_pine_multimeshes(pines: Array) -> void:
-	var count := pines.size()
+	var count: int = pines.size()
 	var trunk_mesh := CylinderMesh.new()
-	trunk_mesh.top_radius = 0.18
-	trunk_mesh.bottom_radius = 0.34
-	trunk_mesh.height = 4.2
-	trunk_mesh.radial_segments = 7
-	var trunk_mat := StandardMaterial3D.new()
-	trunk_mat.albedo_color = Color(0.28, 0.19, 0.12)
-	trunk_mat.roughness = 0.94
+	trunk_mesh.top_radius = 0.14
+	trunk_mesh.bottom_radius = 0.36
+	trunk_mesh.height = 5.4
+	trunk_mesh.radial_segments = 10
 
 	var trunk_mm := MultiMesh.new()
 	trunk_mm.transform_format = MultiMesh.TRANSFORM_3D
 	trunk_mm.mesh = trunk_mesh
 	trunk_mm.instance_count = count
 
-	var tier_specs := [
-		{ "y": 5.0, "r": 2.75, "h": 4.4, "col": Color(0.11, 0.28, 0.13) },
-		{ "y": 7.9, "r": 2.15, "h": 4.1, "col": Color(0.13, 0.32, 0.15) },
-		{ "y": 10.7, "r": 1.45, "h": 3.8, "col": Color(0.15, 0.37, 0.17) },
+	# 5 irregular layered alpine pine bough tiers with realistic Douglas-fir/spruce tones
+	var tier_specs: Array = [
+		{ "y": 3.8, "r": 3.10, "h": 3.5, "twist": 0.0, "col": Color(0.08, 0.17, 0.09) },
+		{ "y": 5.8, "r": 2.65, "h": 3.3, "twist": 1.1, "col": Color(0.10, 0.21, 0.10) },
+		{ "y": 7.8, "r": 2.15, "h": 3.1, "twist": 2.3, "col": Color(0.12, 0.24, 0.11) },
+		{ "y": 9.7, "r": 1.58, "h": 2.9, "twist": 3.5, "col": Color(0.14, 0.27, 0.12) },
+		{ "y": 11.4, "r": 0.98, "h": 2.7, "twist": 4.7, "col": Color(0.16, 0.30, 0.13) },
 	]
 	var tier_mms: Array = []
-	for spec in tier_specs:
-		var cone := CylinderMesh.new()
-		cone.top_radius = 0.04
-		cone.bottom_radius = float(spec["r"])
-		cone.height = float(spec["h"])
-		cone.radial_segments = 8
+	for t_i in range(tier_specs.size()):
+		var spec: Dictionary = tier_specs[t_i]
+		var bough_mesh := _make_organic_conifer_bough_mesh(float(spec["r"]), float(spec["h"]), 17 + t_i * 13)
 		var mm := MultiMesh.new()
 		mm.transform_format = MultiMesh.TRANSFORM_3D
 		mm.use_colors = true
-		mm.mesh = cone
+		mm.mesh = bough_mesh
 		mm.instance_count = count
 		tier_mms.append({ "mm": mm, "spec": spec })
 
@@ -636,23 +812,26 @@ func _add_pine_multimeshes(pines: Array) -> void:
 		var sc: float = float(t["scale"])
 		var rot: float = float(t["rotation"])
 		var tint: float = float(t["tint"])
-		var base_b := Basis(Vector3.UP, rot).scaled(Vector3.ONE * sc)
-		trunk_mm.set_instance_transform(i, Transform3D(base_b, pos + Vector3(0.0, 2.0 * sc, 0.0)))
+		# Subtle natural trunk lean so forests look organic instead of robotic
+		var lean_x: float = sin(float(i) * 3.7) * 0.035
+		var lean_z: float = cos(float(i) * 2.9) * 0.035
+		var lean_b := Basis.from_euler(Vector3(lean_x, rot, lean_z)).scaled(Vector3.ONE * sc)
+		trunk_mm.set_instance_transform(i, Transform3D(lean_b, pos + Vector3(0.0, 2.5 * sc, 0.0)))
 		for entry in tier_mms:
-			var mm: MultiMesh = entry["mm"]
-			var spec: Dictionary = entry["spec"]
+			var ed: Dictionary = entry
+			var mm: MultiMesh = ed["mm"]
+			var spec: Dictionary = ed["spec"]
 			var c: Color = spec["col"]
-			mm.set_instance_transform(i, Transform3D(base_b, pos + Vector3(0.0, float(spec["y"]) * sc, 0.0)))
-			mm.set_instance_color(i, Color(clampf(c.r * tint, 0, 1), clampf(c.g * tint, 0, 1), clampf(c.b * tint, 0, 1)))
+			var tb := Basis.from_euler(Vector3(lean_x, rot + float(spec["twist"]), lean_z)).scaled(Vector3.ONE * sc)
+			mm.set_instance_transform(i, Transform3D(tb, pos + Vector3(0.0, float(spec["y"]) * sc, 0.0)))
+			mm.set_instance_color(i, Color(clampf(c.r * tint, 0.0, 1.0), clampf(c.g * tint, 0.0, 1.0), clampf(c.b * tint, 0.0, 1.0)))
 
 	var trunk_inst := MultiMeshInstance3D.new()
 	trunk_inst.multimesh = trunk_mm
-	trunk_inst.material_override = trunk_mat
+	trunk_inst.material_override = _make_bark_material()
 	_hole_container.add_child(trunk_inst)
 
-	var foliage_mat := StandardMaterial3D.new()
-	foliage_mat.vertex_color_use_as_albedo = true
-	foliage_mat.roughness = 0.88
+	var foliage_mat := _make_foliage_material(0.11, 2.4, 0.28)
 	for idx in range(tier_mms.size()):
 		var inst := MultiMeshInstance3D.new()
 		inst.multimesh = tier_mms[idx]["mm"]
@@ -661,32 +840,47 @@ func _add_pine_multimeshes(pines: Array) -> void:
 
 
 func _add_oak_multimeshes(oaks: Array) -> void:
-	var count := oaks.size()
+	var count: int = oaks.size()
 	var trunk_mesh := CylinderMesh.new()
-	trunk_mesh.top_radius = 0.24
-	trunk_mesh.bottom_radius = 0.42
-	trunk_mesh.height = 4.6
-	trunk_mesh.radial_segments = 7
-	var trunk_mat := StandardMaterial3D.new()
-	trunk_mat.albedo_color = Color(0.32, 0.23, 0.16)
-	trunk_mat.roughness = 0.95
+	trunk_mesh.top_radius = 0.22
+	trunk_mesh.bottom_radius = 0.48
+	trunk_mesh.height = 5.2
+	trunk_mesh.radial_segments = 10
 
-	var crown_mesh := SphereMesh.new()
-	crown_mesh.radius = 3.1
-	crown_mesh.height = 5.0
-	crown_mesh.radial_segments = 10
-	crown_mesh.rings = 6
+	var limb_mesh := CylinderMesh.new()
+	limb_mesh.top_radius = 0.10
+	limb_mesh.bottom_radius = 0.20
+	limb_mesh.height = 3.2
+	limb_mesh.radial_segments = 7
+
+	var cluster_mesh := _make_organic_foliage_cluster_mesh(2.25, 41)
 
 	var trunk_mm := MultiMesh.new()
 	trunk_mm.transform_format = MultiMesh.TRANSFORM_3D
 	trunk_mm.mesh = trunk_mesh
 	trunk_mm.instance_count = count
 
+	var limb_mm := MultiMesh.new()
+	limb_mm.transform_format = MultiMesh.TRANSFORM_3D
+	limb_mm.mesh = limb_mesh
+	limb_mm.instance_count = count * 3
+
+	# 6 overlapping sculpted leaf clusters per oak -> rich natural deciduous silhouette!
+	var crown_offsets: Array[Vector3] = [
+		Vector3(0.0, 7.6, 0.0),
+		Vector3(2.0, 6.4, 0.9),
+		Vector3(-1.9, 6.5, 1.1),
+		Vector3(0.6, 6.2, -2.0),
+		Vector3(-1.6, 7.1, -1.3),
+		Vector3(1.5, 7.4, -0.7),
+	]
+	var crown_scales: PackedFloat32Array = [1.18, 0.94, 0.92, 0.96, 0.86, 0.88]
+
 	var crown_mm := MultiMesh.new()
 	crown_mm.transform_format = MultiMesh.TRANSFORM_3D
 	crown_mm.use_colors = true
-	crown_mm.mesh = crown_mesh
-	crown_mm.instance_count = count
+	crown_mm.mesh = cluster_mesh
+	crown_mm.instance_count = count * crown_offsets.size()
 
 	for i in range(count):
 		var t: Dictionary = oaks[i]
@@ -695,22 +889,230 @@ func _add_oak_multimeshes(oaks: Array) -> void:
 		var rot: float = float(t["rotation"])
 		var tint: float = float(t["tint"])
 		var base_b := Basis(Vector3.UP, rot).scaled(Vector3.ONE * sc)
-		trunk_mm.set_instance_transform(i, Transform3D(base_b, pos + Vector3(0.0, 2.2 * sc, 0.0)))
-		crown_mm.set_instance_transform(i, Transform3D(base_b, pos + Vector3(0.0, 6.7 * sc, 0.0)))
-		crown_mm.set_instance_color(i, Color(clampf(0.22 * tint, 0, 1), clampf(0.42 * tint, 0, 1), clampf(0.16 * tint, 0, 1)))
+		trunk_mm.set_instance_transform(i, Transform3D(base_b, pos + Vector3(0.0, 2.4 * sc, 0.0)))
 
+		# 3 angled primary limbs branching outward into the crown
+		for l_i in range(3):
+			var l_ang: float = rot + float(l_i) * (TAU / 3.0) + 0.4
+			var l_basis := Basis(Vector3.UP, l_ang) * Basis(Vector3.RIGHT, 0.52)
+			l_basis = l_basis.scaled(Vector3.ONE * sc)
+			var l_off := Vector3(sin(l_ang) * 0.75 * sc, 4.8 * sc, cos(l_ang) * 0.75 * sc)
+			limb_mm.set_instance_transform(i * 3 + l_i, Transform3D(l_basis, pos + l_off))
+
+		# Natural oak & warm olive-autumn foliage tones
+		var is_warm_oak: bool = (i % 5 == 0)
+		var base_col: Color = Color(0.27, 0.29, 0.11) if is_warm_oak else Color(0.14, 0.26, 0.10)
+		for c_i in range(crown_offsets.size()):
+			var idx: int = i * crown_offsets.size() + c_i
+			var c_sc: float = crown_scales[c_i] * sc
+			var c_b := Basis(Vector3.UP, rot + float(c_i) * 1.05).scaled(Vector3.ONE * c_sc)
+			var c_pos: Vector3 = pos + (Basis(Vector3.UP, rot) * crown_offsets[c_i]) * sc
+			crown_mm.set_instance_transform(idx, Transform3D(c_b, c_pos))
+			var shade: float = lerpf(0.84, 1.12, float(c_i) / float(crown_offsets.size()))
+			crown_mm.set_instance_color(idx, Color(
+				clampf(base_col.r * tint * shade, 0.0, 1.0),
+				clampf(base_col.g * tint * shade, 0.0, 1.0),
+				clampf(base_col.b * tint * shade, 0.0, 1.0)
+			))
+
+	var bark_mat := _make_bark_material()
 	var trunk_inst := MultiMeshInstance3D.new()
 	trunk_inst.multimesh = trunk_mm
-	trunk_inst.material_override = trunk_mat
+	trunk_inst.material_override = bark_mat
 	_hole_container.add_child(trunk_inst)
 
-	var crown_mat := StandardMaterial3D.new()
-	crown_mat.vertex_color_use_as_albedo = true
-	crown_mat.roughness = 0.85
+	var limb_inst := MultiMeshInstance3D.new()
+	limb_inst.multimesh = limb_mm
+	limb_inst.material_override = bark_mat
+	_hole_container.add_child(limb_inst)
+
 	var crown_inst := MultiMeshInstance3D.new()
 	crown_inst.multimesh = crown_mm
-	crown_inst.material_override = crown_mat
+	crown_inst.material_override = _make_foliage_material(0.15, 2.2, 0.42)
 	_hole_container.add_child(crown_inst)
+
+
+func _build_grass_tufts(course: CourseData) -> void:
+	## Scatter wind-swaying 3D fescue & rough grass clumps around the tee rough,
+	## bunker lips, and shoreline edges (eliminates flat bare-ground foreground look!)
+	if course.theme != "realistic":
+		return
+
+	# Build a lightweight 3-crossed tapered grass-blade cluster mesh
+	var verts := PackedVector3Array()
+	var norms := PackedVector3Array()
+	var uvs := PackedVector2Array()
+	var indices := PackedInt32Array()
+
+	for b in range(5):
+		var ang: float = (float(b) / 5.0) * PI + float(b) * 0.35
+		var off_x: float = cos(ang * 2.0) * 0.14
+		var off_z: float = sin(ang * 2.0) * 0.14
+		var w: float = 0.085
+		var h: float = 0.48 + float(b % 3) * 0.14
+		var lean_x: float = cos(ang) * 0.14
+		var lean_z: float = sin(ang) * 0.14
+		var rx: float = -sin(ang) * w
+		var rz: float = cos(ang) * w
+		var base_i: int = verts.size()
+		verts.append(Vector3(off_x - rx, 0.0, off_z - rz))
+		verts.append(Vector3(off_x + rx, 0.0, off_z + rz))
+		verts.append(Vector3(off_x + lean_x, h, off_z + lean_z))
+		for _k in range(3):
+			norms.append(Vector3(lean_x, 1.0, lean_z).normalized())
+		uvs.append(Vector2(0.0, 1.0))
+		uvs.append(Vector2(1.0, 1.0))
+		uvs.append(Vector2(0.5, 0.0))
+		indices.append(base_i)
+		indices.append(base_i + 1)
+		indices.append(base_i + 2)
+
+	var arrays: Array = []
+	arrays.resize(Mesh.ARRAY_MAX)
+	arrays[Mesh.ARRAY_VERTEX] = verts
+	arrays[Mesh.ARRAY_NORMAL] = norms
+	arrays[Mesh.ARRAY_TEX_UV] = uvs
+	arrays[Mesh.ARRAY_INDEX] = indices
+	var tuft_mesh := ArrayMesh.new()
+	tuft_mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
+
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 4201 + course.active_hole_index * 71
+	var spots: Array = []
+
+	# 1. Foreground rough & coastal tufts around the tee area (visible right at address!)
+	var tee2d: Vector2 = course.tee_pos_2d
+	for _i in range(420):
+		var ang: float = rng.randf() * TAU
+		var dist: float = rng.randf_range(7.0, 68.0)
+		var wx: float = tee2d.x + cos(ang) * dist
+		var wz: float = tee2d.y + sin(ang) * dist
+		if course.get_surface_at(wx, wz) != CourseDataScript.Surface.ROUGH:
+			continue
+		if not course.car_grid_spec.is_empty() and course._car_grid_pad_signed_dist(wx, wz) < 5.0:
+			continue
+		var wy: float = course.get_height_at(wx, wz)
+		if not course.water_hazards.is_empty() and wy < course.water_level + 0.45:
+			continue
+		spots.append(Vector3(wx, wy, wz))
+
+	# 2. Natural fescue collars rimming every sand bunker
+	for b_item in course.bunkers:
+		var b: Dictionary = b_item
+		var c_arr: Array = b.get("center", [0.0, 0.0])
+		var rx: float = float(b.get("radius_x", 6.0))
+		var rz: float = float(b.get("radius_z", 4.0))
+		for _k in range(42):
+			var a: float = rng.randf() * TAU
+			var mult: float = rng.randf_range(1.06, 1.32)
+			var wx: float = float(c_arr[0]) + cos(a) * rx * mult
+			var wz: float = float(c_arr[1]) + sin(a) * rz * mult
+			if course.get_surface_at(wx, wz) == CourseDataScript.Surface.ROUGH:
+				spots.append(Vector3(wx, course.get_height_at(wx, wz), wz))
+
+	if spots.is_empty():
+		return
+
+	var mm := MultiMesh.new()
+	mm.transform_format = MultiMesh.TRANSFORM_3D
+	mm.use_colors = true
+	mm.mesh = tuft_mesh
+	mm.instance_count = spots.size()
+
+	for i in range(spots.size()):
+		var p: Vector3 = spots[i]
+		var sc: float = rng.randf_range(0.75, 1.65)
+		var rot: float = rng.randf() * TAU
+		mm.set_instance_transform(i, Transform3D(Basis(Vector3.UP, rot).scaled(Vector3.ONE * sc), p - Vector3(0.0, 0.04, 0.0)))
+		var is_fescue: bool = (rng.randf() < 0.35)
+		var c: Color = Color(0.46, 0.42, 0.21) if is_fescue else Color(0.16, 0.29, 0.11)
+		var tint: float = rng.randf_range(0.82, 1.18)
+		mm.set_instance_color(i, Color(clampf(c.r * tint, 0.0, 1.0), clampf(c.g * tint, 0.0, 1.0), clampf(c.b * tint, 0.0, 1.0)))
+
+	var inst := MultiMeshInstance3D.new()
+	inst.name = "FescueGrassTufts"
+	inst.multimesh = mm
+	inst.material_override = _make_foliage_material(0.22, 4.0, 0.50)
+	inst.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_hole_container.add_child(inst)
+
+
+func _build_distant_mountains(course: CourseData) -> void:
+	## Sculpted alpine mountain ridge ring far beyond course bounds so the horizon
+	## feels grand and cinematic instead of ending in a flat blue void!
+	if course.theme != "realistic":
+		return
+
+	var segs: int = 72
+	var inner_r: float = 420.0
+	var peak_r: float = 540.0
+	var outer_r: float = 690.0
+	var cx: float = (course.bounds_min_x + course.bounds_max_x) * 0.5
+	var cz: float = (course.bounds_min_z + course.bounds_max_z) * 0.5
+
+	var verts := PackedVector3Array()
+	var norms := PackedVector3Array()
+	var cols := PackedColorArray()
+	var indices := PackedInt32Array()
+
+	# 3 concentric rings: inner skirt (y=-18), jagged peaks (y=36..118), outer base (y=-25)
+	for ring_i in range(3):
+		for s in range(segs + 1):
+			var ang: float = (float(s) / float(segs)) * TAU
+			var rad: float = inner_r if ring_i == 0 else (peak_r if ring_i == 1 else outer_r)
+			var y: float = -18.0
+			var col := Color(0.16, 0.24, 0.18)
+			if ring_i == 1:
+				var ridge: float = 52.0 + 34.0 * sin(ang * 4.0 + 0.7) + 22.0 * cos(ang * 9.0 - 1.2) + 14.0 * sin(ang * 17.0)
+				# Keep ocean opening slightly lower in Naval Strike mode so open sea horizon shows!
+				if course.mode == "naval_fleet" and sin(ang) < -0.35:
+					ridge *= 0.22
+				y = maxf(6.0, ridge)
+				var snow_t: float = clampf((y - 68.0) / 38.0, 0.0, 1.0)
+				col = Color(0.28, 0.34, 0.36).lerp(Color(0.84, 0.88, 0.92), snow_t)
+			elif ring_i == 2:
+				y = -28.0
+				col = Color(0.18, 0.24, 0.28)
+			var wx: float = cx + cos(ang) * rad
+			var wz: float = cz + sin(ang) * rad
+			verts.append(Vector3(wx, y, wz))
+			norms.append(Vector3(-cos(ang) * 0.45, 0.88, -sin(ang) * 0.45).normalized())
+			cols.append(col)
+
+	var stride: int = segs + 1
+	for r in range(2):
+		for s in range(segs):
+			var i00: int = r * stride + s
+			var i10: int = i00 + 1
+			var i01: int = (r + 1) * stride + s
+			var i11: int = i01 + 1
+			indices.append(i00)
+			indices.append(i01)
+			indices.append(i11)
+			indices.append(i00)
+			indices.append(i11)
+			indices.append(i10)
+
+	var arrays: Array = []
+	arrays.resize(Mesh.ARRAY_MAX)
+	arrays[Mesh.ARRAY_VERTEX] = verts
+	arrays[Mesh.ARRAY_NORMAL] = norms
+	arrays[Mesh.ARRAY_COLOR] = cols
+	arrays[Mesh.ARRAY_INDEX] = indices
+	var m := ArrayMesh.new()
+	m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
+
+	var mat := StandardMaterial3D.new()
+	mat.vertex_color_use_as_albedo = true
+	mat.roughness = 0.95
+	mat.metallic = 0.0
+
+	var inst := MeshInstance3D.new()
+	inst.name = "DistantMountains"
+	inst.mesh = m
+	inst.material_override = mat
+	inst.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_hole_container.add_child(inst)
 
 
 func _add_voxel_tree_multimeshes(trees: Array) -> void:

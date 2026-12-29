@@ -76,15 +76,16 @@ var _fx_particles: Array = []
 var _time: float = 0.0
 var _wave_respawn_timer: float = -1.0
 
+const PbrMetalPaintShader = preload("res://shaders/pbr_metal_paint.gdshader")
+
 # Shared procedural meshes & materials
 var _ship_meshes: Dictionary = {}
-var _mat_hull_grey: StandardMaterial3D
-var _mat_hull_dark: StandardMaterial3D
-var _mat_hull_teal: StandardMaterial3D
-var _mat_deck: StandardMaterial3D
-var _mat_keel_red: StandardMaterial3D
+var _mat_hull_grey: Material
+var _mat_hull_dark: Material
+var _mat_hull_teal: Material
+var _mat_deck: Material
+var _mat_keel_red: Material
 var _mat_accent_gold: StandardMaterial3D
-var _mat_wake: StandardMaterial3D
 var _mat_fire: StandardMaterial3D
 var _mat_smoke: StandardMaterial3D
 var _mat_splash: StandardMaterial3D
@@ -109,41 +110,29 @@ func _ready() -> void:
 	_init_shared_assets()
 
 
+func _make_steel_mat(col: Color, metal: float, rough: float, panel_sc: float, weath: float) -> ShaderMaterial:
+	var sm := ShaderMaterial.new()
+	sm.shader = PbrMetalPaintShader
+	sm.set_shader_parameter("base_color", col)
+	sm.set_shader_parameter("metallic_val", metal)
+	sm.set_shader_parameter("roughness_val", rough)
+	sm.set_shader_parameter("clearcoat_val", 0.08)
+	sm.set_shader_parameter("panel_scale", panel_sc)
+	sm.set_shader_parameter("weathering", weath)
+	return sm
+
+
 func _init_shared_assets() -> void:
-	_mat_hull_grey = StandardMaterial3D.new()
-	_mat_hull_grey.albedo_color = Color(0.46, 0.51, 0.56)
-	_mat_hull_grey.metallic = 0.35
-	_mat_hull_grey.roughness = 0.45
-
-	_mat_hull_dark = StandardMaterial3D.new()
-	_mat_hull_dark.albedo_color = Color(0.18, 0.21, 0.25)
-	_mat_hull_dark.metallic = 0.40
-	_mat_hull_dark.roughness = 0.38
-
-	_mat_hull_teal = StandardMaterial3D.new()
-	_mat_hull_teal.albedo_color = Color(0.14, 0.48, 0.62)
-	_mat_hull_teal.metallic = 0.22
-	_mat_hull_teal.roughness = 0.36
-
-	_mat_deck = StandardMaterial3D.new()
-	_mat_deck.albedo_color = Color(0.28, 0.32, 0.36)
-	_mat_deck.roughness = 0.72
-
-	_mat_keel_red = StandardMaterial3D.new()
-	_mat_keel_red.albedo_color = Color(0.76, 0.16, 0.14)
-	_mat_keel_red.roughness = 0.52
+	_mat_hull_grey = _make_steel_mat(Color(0.38, 0.42, 0.46), 0.42, 0.56, 0.45, 0.65)
+	_mat_hull_dark = _make_steel_mat(Color(0.14, 0.16, 0.19), 0.48, 0.48, 0.55, 0.55)
+	_mat_hull_teal = _make_steel_mat(Color(0.22, 0.34, 0.40), 0.38, 0.50, 0.50, 0.50)
+	_mat_deck = _make_steel_mat(Color(0.20, 0.22, 0.25), 0.20, 0.78, 0.32, 0.40)
+	_mat_keel_red = _make_steel_mat(Color(0.52, 0.12, 0.10), 0.22, 0.62, 0.40, 0.75)
 
 	_mat_accent_gold = StandardMaterial3D.new()
-	_mat_accent_gold.albedo_color = Color(1.0, 0.84, 0.20)
-	_mat_accent_gold.emission_enabled = true
-	_mat_accent_gold.emission = Color(1.0, 0.82, 0.18)
-	_mat_accent_gold.emission_energy_multiplier = 0.45
-	_mat_accent_gold.roughness = 0.32
-
-	_mat_wake = StandardMaterial3D.new()
-	_mat_wake.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	_mat_wake.albedo_color = Color(0.88, 0.96, 1.0, 0.58)
-	_mat_wake.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	_mat_accent_gold.albedo_color = Color(0.86, 0.74, 0.24)
+	_mat_accent_gold.metallic = 0.25
+	_mat_accent_gold.roughness = 0.55
 
 	_mat_fire = StandardMaterial3D.new()
 	_mat_fire.albedo_color = Color(1.0, 0.54, 0.08)
@@ -167,9 +156,9 @@ func _init_shared_assets() -> void:
 	_mat_ring.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 
 	_mat_debris = StandardMaterial3D.new()
-	_mat_debris.albedo_color = Color(0.32, 0.34, 0.36)
-	_mat_debris.metallic = 0.4
-	_mat_debris.roughness = 0.5
+	_mat_debris.albedo_color = Color(0.28, 0.30, 0.33)
+	_mat_debris.metallic = 0.45
+	_mat_debris.roughness = 0.55
 
 	_sphere_mesh = SphereMesh.new()
 	_sphere_mesh.radius = 1.0
@@ -239,7 +228,7 @@ func _spawn_wave_from_spec() -> void:
 
 		var hull_inst := MeshInstance3D.new()
 		hull_inst.mesh = _ship_meshes[class_id]
-		var hull_mat: StandardMaterial3D = _mat_hull_grey
+		var hull_mat: Material = _mat_hull_grey
 		if class_id == "submarine":
 			hull_mat = _mat_hull_dark
 		elif class_id == "pt_boat":
@@ -249,16 +238,6 @@ func _spawn_wave_from_spec() -> void:
 		hull_inst.set_surface_override_material(2, _mat_keel_red)
 		hull_inst.set_surface_override_material(3, _mat_accent_gold)
 		root.add_child(hull_inst)
-
-		# Subtle white waterline wake collar around the ship
-		var wake_mesh := BoxMesh.new()
-		wake_mesh.size = Vector3(float(bp["length"]) * 1.08, 0.06, float(bp["width"]) * 1.18)
-		var wake_inst := MeshInstance3D.new()
-		wake_inst.mesh = wake_mesh
-		wake_inst.material_override = _mat_wake
-		wake_inst.position = Vector3(0.0, 0.05, 0.0)
-		wake_inst.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		root.add_child(wake_inst)
 
 		# Floating 3D ship class + yardage + HP pip banner
 		var lbl := Label3D.new()
@@ -760,8 +739,8 @@ func _update_ship_label(ship: Dictionary) -> void:
 		lbl.modulate = Color(0.92, 0.98, 1.0)
 
 
-# --- PROCEDURAL 4-SURFACE 3D NAVAL WARSHIP MESHES ---
-# Ship bow/stern runs along local X axis, beam width along local Z axis, height along +Y.
+# --- PROCEDURAL 4-SURFACE SCULPTED 3D NAVAL WARSHIP MESHES ---
+# Ship bow (+X) / stern (-X) runs along local X axis, beam width along local Z axis, height along +Y.
 
 func _build_ship_mesh(class_id: String) -> ArrayMesh:
 	var mesh := ArrayMesh.new()
@@ -774,81 +753,130 @@ func _build_ship_mesh(class_id: String) -> ArrayMesh:
 	var s2_v := PackedVector3Array(); var s2_n := PackedVector3Array(); var s2_u := PackedVector2Array(); var s2_i := PackedInt32Array()
 	var s3_v := PackedVector3Array(); var s3_n := PackedVector3Array(); var s3_u := PackedVector2Array(); var s3_i := PackedInt32Array()
 
-	# Surface 2: Red waterline lower hull keel (shared style across warships)
-	_append_box(s2_v, s2_n, s2_u, s2_i, Vector3(0.0, 0.35, 0.0), Vector3(L * 0.86, 0.72, W * 0.86))
-	_append_box(s2_v, s2_n, s2_u, s2_i, Vector3(L * 0.44, 0.38, 0.0), Vector3(L * 0.14, 0.68, W * 0.50))
+	# Surface 2: Anti-fouling red lower hull keel with real pointed V-bow & flared hull!
+	_append_pointed_hull(s2_v, s2_n, s2_u, s2_i, -0.5, 0.72, L * 0.96, W * 0.84, W * 0.92, 0.24)
 
 	if class_id == "pt_boat":
-		# Sleek fast Patrol Boat
-		_append_box(s0_v, s0_n, s0_u, s0_i, Vector3(0.0, 1.05, 0.0), Vector3(L * 0.82, 0.95, W * 0.94))
-		_append_box(s0_v, s0_n, s0_u, s0_i, Vector3(L * 0.44, 1.08, 0.0), Vector3(L * 0.22, 0.85, W * 0.56))
-		_append_box(s0_v, s0_n, s0_u, s0_i, Vector3(-0.6, 2.05, 0.0), Vector3(3.6, 1.25, W * 0.62))
-		_append_box(s1_v, s1_n, s1_u, s1_i, Vector3(0.2, 1.56, 0.0), Vector3(L * 0.74, 0.14, W * 0.82))
-		_append_box(s3_v, s3_n, s3_u, s3_i, Vector3(0.0, 2.85, 0.0), Vector3(0.28, 1.1, 0.28))
-		_append_box(s3_v, s3_n, s3_u, s3_i, Vector3(2.8, 1.82, 0.0), Vector3(1.6, 0.35, 0.9))
+		# Sleek fast coastal Patrol Boat with pointed prow & sloped cabin
+		_append_pointed_hull(s0_v, s0_n, s0_u, s0_i, 0.65, 1.05, L, W * 0.90, W * 1.02, 0.28)
+		_append_box(s1_v, s1_n, s1_u, s1_i, Vector3(-0.3, 1.72, 0.0), Vector3(L * 0.68, 0.10, W * 0.78))
+		_append_box(s0_v, s0_n, s0_u, s0_i, Vector3(-0.8, 2.25, 0.0), Vector3(3.4, 1.15, W * 0.56))
+		_append_box(s1_v, s1_n, s1_u, s1_i, Vector3(0.95, 2.40, 0.0), Vector3(0.25, 0.45, W * 0.50))
+		_append_box(s3_v, s3_n, s3_u, s3_i, Vector3(-0.5, 3.15, 0.0), Vector3(0.18, 1.1, 0.18))
+		_append_box(s1_v, s1_n, s1_u, s1_i, Vector3(2.4, 1.98, 0.0), Vector3(1.1, 0.36, 0.85))
+		_append_box(s1_v, s1_n, s1_u, s1_i, Vector3(3.3, 2.04, 0.0), Vector3(1.4, 0.12, 0.14))
 
 	elif class_id == "submarine":
-		# Sleek dark Submarine with conning tower & periscope
-		_append_box(s0_v, s0_n, s0_u, s0_i, Vector3(0.0, 0.95, 0.0), Vector3(L * 0.84, 1.15, W * 0.88))
-		_append_box(s0_v, s0_n, s0_u, s0_i, Vector3(L * 0.44, 0.88, 0.0), Vector3(L * 0.18, 0.95, W * 0.55))
-		_append_box(s0_v, s0_n, s0_u, s0_i, Vector3(-L * 0.44, 0.88, 0.0), Vector3(L * 0.18, 0.90, W * 0.48))
-		# Conning tower / sail
-		_append_box(s0_v, s0_n, s0_u, s0_i, Vector3(1.2, 2.35, 0.0), Vector3(3.6, 1.85, 1.65))
-		# Dive planes & deck walkway
-		_append_box(s1_v, s1_n, s1_u, s1_i, Vector3(0.0, 1.56, 0.0), Vector3(L * 0.72, 0.14, W * 0.52))
-		_append_box(s1_v, s1_n, s1_u, s1_i, Vector3(1.4, 2.25, 0.0), Vector3(0.9, 0.18, 3.8))
-		# Periscope + beacon tip
-		_append_box(s3_v, s3_n, s3_u, s3_i, Vector3(1.6, 3.85, 0.0), Vector3(0.24, 1.35, 0.24))
-		_append_box(s3_v, s3_n, s3_u, s3_i, Vector3(2.1, 4.45, 0.0), Vector3(0.75, 0.22, 0.22))
+		# Sleek tapered attack Submarine with pointed bow & stern, conning sail, dive planes
+		_append_pointed_hull(s0_v, s0_n, s0_u, s0_i, 0.35, 1.25, L, W * 0.88, W * 0.72, 0.34)
+		_append_box(s0_v, s0_n, s0_u, s0_i, Vector3(1.2, 2.38, 0.0), Vector3(3.6, 1.75, 1.48))
+		_append_box(s1_v, s1_n, s1_u, s1_i, Vector3(0.0, 1.62, 0.0), Vector3(L * 0.62, 0.10, W * 0.44))
+		_append_box(s1_v, s1_n, s1_u, s1_i, Vector3(1.4, 2.35, 0.0), Vector3(0.95, 0.16, 4.0))
+		_append_box(s3_v, s3_n, s3_u, s3_i, Vector3(1.6, 3.80, 0.0), Vector3(0.20, 1.35, 0.20))
+		_append_box(s3_v, s3_n, s3_u, s3_i, Vector3(2.05, 4.40, 0.0), Vector3(0.65, 0.18, 0.18))
 
 	elif class_id == "destroyer" or class_id == "cruiser":
-		# Classic Grey Naval Warship with stepped bridge, funnels, radar mast, and front/aft turrets
 		var is_cruiser: bool = (class_id == "cruiser")
-		_append_box(s0_v, s0_n, s0_u, s0_i, Vector3(0.0, 1.25, 0.0), Vector3(L * 0.84, 1.35, W * 0.94))
-		_append_box(s0_v, s0_n, s0_u, s0_i, Vector3(L * 0.45, 1.35, 0.0), Vector3(L * 0.18, 1.25, W * 0.52))
-		_append_box(s0_v, s0_n, s0_u, s0_i, Vector3(-L * 0.44, 1.22, 0.0), Vector3(L * 0.14, 1.15, W * 0.68))
-		# Bridge superstructure
-		_append_box(s0_v, s0_n, s0_u, s0_i, Vector3(L * 0.06, 2.75, 0.0), Vector3(L * 0.26, 1.85, W * 0.62))
-		_append_box(s0_v, s0_n, s0_u, s0_i, Vector3(L * 0.10, 4.05, 0.0), Vector3(L * 0.14, 1.05, W * 0.46))
-		# Smokestack funnel(s)
-		_append_box(s1_v, s1_n, s1_u, s1_i, Vector3(-L * 0.08, 3.25, 0.0), Vector3(2.2, 2.2, 1.7))
+		# Flared pointed warship hull with elevated forecastle
+		_append_pointed_hull(s0_v, s0_n, s0_u, s0_i, 0.65, 1.42, L, W * 0.88, W * 1.02, 0.26)
+		_append_box(s1_v, s1_n, s1_u, s1_i, Vector3(-L * 0.04, 2.08, 0.0), Vector3(L * 0.72, 0.10, W * 0.82))
+		# Stepped armored bridge superstructure + dark bridge windows
+		_append_box(s0_v, s0_n, s0_u, s0_i, Vector3(L * 0.05, 2.90, 0.0), Vector3(L * 0.28, 1.65, W * 0.58))
+		_append_box(s0_v, s0_n, s0_u, s0_i, Vector3(L * 0.09, 4.10, 0.0), Vector3(L * 0.15, 1.05, W * 0.44))
+		_append_box(s1_v, s1_n, s1_u, s1_i, Vector3(L * 0.165, 4.25, 0.0), Vector3(0.20, 0.36, W * 0.42))
+		# Angled smokestack funnel(s) with dark exhaust caps
+		_append_box(s0_v, s0_n, s0_u, s0_i, Vector3(-L * 0.09, 3.20, 0.0), Vector3(2.1, 2.0, 1.65))
+		_append_box(s1_v, s1_n, s1_u, s1_i, Vector3(-L * 0.09, 4.25, 0.0), Vector3(2.15, 0.35, 1.70))
 		if is_cruiser:
-			_append_box(s1_v, s1_n, s1_u, s1_i, Vector3(-L * 0.21, 3.05, 0.0), Vector3(2.0, 1.9, 1.6))
-		# Main deck plate
-		_append_box(s1_v, s1_n, s1_u, s1_i, Vector3(0.0, 1.96, 0.0), Vector3(L * 0.82, 0.14, W * 0.86))
-		# Forward & Aft gun turrets + barrels
-		_append_box(s0_v, s0_n, s0_u, s0_i, Vector3(L * 0.29, 2.38, 0.0), Vector3(2.4, 0.85, 2.0))
-		_append_box(s1_v, s1_n, s1_u, s1_i, Vector3(L * 0.39, 2.50, 0.0), Vector3(2.8, 0.24, 0.55))
-		_append_box(s0_v, s0_n, s0_u, s0_i, Vector3(-L * 0.32, 2.38, 0.0), Vector3(2.4, 0.85, 2.0))
-		_append_box(s1_v, s1_n, s1_u, s1_i, Vector3(-L * 0.42, 2.50, 0.0), Vector3(2.8, 0.24, 0.55))
-		# Gold radar mast & bridge trim
-		_append_box(s3_v, s3_n, s3_u, s3_i, Vector3(L * 0.10, 5.25, 0.0), Vector3(0.32, 1.75, 0.32))
-		_append_box(s3_v, s3_n, s3_u, s3_i, Vector3(L * 0.10, 5.85, 0.0), Vector3(0.30, 0.32, 2.4))
+			_append_box(s0_v, s0_n, s0_u, s0_i, Vector3(-L * 0.22, 3.00, 0.0), Vector3(1.9, 1.8, 1.55))
+			_append_box(s1_v, s1_n, s1_u, s1_i, Vector3(-L * 0.22, 3.95, 0.0), Vector3(1.95, 0.32, 1.60))
+		# Forward & Aft twin-barrel naval gun turrets
+		for dir_x: float in [1.0, -1.0]:
+			var tx: float = dir_x * L * 0.30
+			_append_box(s0_v, s0_n, s0_u, s0_i, Vector3(tx, 2.48, 0.0), Vector3(2.4, 0.78, 1.95))
+			for bz: float in [-0.34, 0.34]:
+				_append_box(s1_v, s1_n, s1_u, s1_i, Vector3(tx + dir_x * 2.1, 2.60, bz), Vector3(2.8, 0.16, 0.16))
+		# Lattice radar mast & cross-yardarm
+		_append_box(s0_v, s0_n, s0_u, s0_i, Vector3(L * 0.09, 5.40, 0.0), Vector3(0.28, 1.85, 0.28))
+		_append_box(s3_v, s3_n, s3_u, s3_i, Vector3(L * 0.09, 5.95, 0.0), Vector3(0.24, 0.26, 2.6))
 
 	else:
-		# Massive Flagship Aircraft Carrier with flat flight deck, yellow runway stripes & island tower
-		_append_box(s0_v, s0_n, s0_u, s0_i, Vector3(0.0, 1.55, 0.0), Vector3(L * 0.90, 2.05, W * 0.80))
-		# Wide overhanging flight deck
-		_append_box(s1_v, s1_n, s1_u, s1_i, Vector3(0.0, 2.75, 0.0), Vector3(L * 1.00, 0.45, W * 1.02))
-		# Starboard island control tower
-		_append_box(s0_v, s0_n, s0_u, s0_i, Vector3(2.5, 4.55, -W * 0.34), Vector3(6.8, 3.2, 2.2))
-		_append_box(s0_v, s0_n, s0_u, s0_i, Vector3(2.8, 6.45, -W * 0.34), Vector3(3.2, 0.95, 1.6))
-		# Bright yellow flight deck centerline & angled landing stripes
-		_append_box(s3_v, s3_n, s3_u, s3_i, Vector3(0.0, 3.01, 0.4), Vector3(L * 0.88, 0.08, 0.55))
-		_append_box(s3_v, s3_n, s3_u, s3_i, Vector3(L * 0.42, 3.01, 0.0), Vector3(0.65, 0.08, W * 0.86))
-		_append_box(s3_v, s3_n, s3_u, s3_i, Vector3(-L * 0.42, 3.01, 0.0), Vector3(0.65, 0.08, W * 0.86))
+		# Massive Flagship Aircraft Carrier with flared pointed lower hull, overhanging flight deck & island
+		_append_pointed_hull(s0_v, s0_n, s0_u, s0_i, 0.65, 2.05, L * 0.94, W * 0.74, W * 0.86, 0.18)
+		# Overhanging dark asphalt-steel flight deck
+		_append_box(s1_v, s1_n, s1_u, s1_i, Vector3(0.0, 2.86, 0.0), Vector3(L * 1.00, 0.38, W * 1.04))
+		# Starboard island control tower + bridge glass
+		_append_box(s0_v, s0_n, s0_u, s0_i, Vector3(2.5, 4.60, -W * 0.36), Vector3(6.8, 3.2, 2.1))
+		_append_box(s0_v, s0_n, s0_u, s0_i, Vector3(2.8, 6.45, -W * 0.36), Vector3(3.2, 0.95, 1.55))
+		_append_box(s1_v, s1_n, s1_u, s1_i, Vector3(4.5, 5.65, -W * 0.36), Vector3(0.25, 0.45, 1.85))
+		# Painted runway centerline & deck edge markings
+		_append_box(s3_v, s3_n, s3_u, s3_i, Vector3(0.0, 3.07, 0.45), Vector3(L * 0.88, 0.05, 0.42))
+		_append_box(s3_v, s3_n, s3_u, s3_i, Vector3(L * 0.43, 3.07, 0.0), Vector3(0.45, 0.05, W * 0.88))
+		_append_box(s3_v, s3_n, s3_u, s3_i, Vector3(-L * 0.43, 3.07, 0.0), Vector3(0.45, 0.05, W * 0.88))
 		# Radar mast on island
-		_append_box(s3_v, s3_n, s3_u, s3_i, Vector3(2.8, 7.55, -W * 0.34), Vector3(0.35, 1.4, 2.6))
-		# 3 tiny parked deck aircraft silhouettes
-		for ax: float in [-10.0, -3.5, 9.5]:
-			_append_box(s0_v, s0_n, s0_u, s0_i, Vector3(ax, 3.28, W * 0.24), Vector3(2.8, 0.45, 0.75))
-			_append_box(s0_v, s0_n, s0_u, s0_i, Vector3(ax - 0.2, 3.24, W * 0.24), Vector3(0.95, 0.16, 2.8))
+		_append_box(s0_v, s0_n, s0_u, s0_i, Vector3(2.8, 7.60, -W * 0.36), Vector3(0.32, 1.6, 0.32))
+		_append_box(s3_v, s3_n, s3_u, s3_i, Vector3(2.8, 8.05, -W * 0.36), Vector3(0.24, 0.30, 2.8))
+		# Parked carrier jet silhouettes on the flight deck
+		for ax: float in [-10.5, -3.8, 9.2]:
+			_append_box(s0_v, s0_n, s0_u, s0_i, Vector3(ax, 3.30, W * 0.26), Vector3(3.1, 0.42, 0.68))
+			_append_box(s0_v, s0_n, s0_u, s0_i, Vector3(ax - 0.3, 3.26, W * 0.26), Vector3(0.92, 0.12, 2.9))
 
 	_commit_surface(mesh, s0_v, s0_n, s0_u, s0_i)
 	_commit_surface(mesh, s1_v, s1_n, s1_u, s1_i)
 	_commit_surface(mesh, s2_v, s2_n, s2_u, s2_i)
 	_commit_surface(mesh, s3_v, s3_n, s3_u, s3_i)
 	return mesh
+
+
+static func _append_pointed_hull(verts: PackedVector3Array, norms: PackedVector3Array, uvs: PackedVector2Array, indices: PackedInt32Array, y_bot: float, height: float, length: float, bot_w: float, top_w: float, bow_frac: float) -> void:
+	## Realistic flared naval hull with a sharp pointed V-bow along +X and tapered transom stern along -X.
+	var y_top: float = y_bot + height
+	var hl: float = length * 0.5
+	var x_bow_tip_bot: float = hl - height * 0.22
+	var x_bow_tip_top: float = hl
+	var x_bow_sh: float = hl * (1.0 - bow_frac * 2.0)
+	var x_stern: float = -hl
+	var bw: float = bot_w * 0.5
+	var tw: float = top_w * 0.5
+	var sw_bot: float = bw * 0.72
+	var sw_top: float = tw * 0.78
+
+	# Bottom ring (5 points: bow tip, bow-shoulder right, stern right, stern left, bow-shoulder left)
+	var b_pts: Array[Vector3] = [
+		Vector3(x_bow_tip_bot, y_bot, 0.0),
+		Vector3(x_bow_sh, y_bot, bw),
+		Vector3(x_stern, y_bot, sw_bot),
+		Vector3(x_stern, y_bot, -sw_bot),
+		Vector3(x_bow_sh, y_bot, -bw),
+	]
+	# Top deck ring (flared slightly wider & raked forward at the prow!)
+	var t_pts: Array[Vector3] = [
+		Vector3(x_bow_tip_top, y_top, 0.0),
+		Vector3(x_bow_sh, y_top, tw),
+		Vector3(x_stern, y_top, sw_top),
+		Vector3(x_stern, y_top, -sw_top),
+		Vector3(x_bow_sh, y_top, -tw),
+	]
+
+	# 5 flared hull side walls
+	for i in range(5):
+		var j: int = (i + 1) % 5
+		var p0: Vector3 = b_pts[i]
+		var p1: Vector3 = t_pts[i]
+		var p2: Vector3 = t_pts[j]
+		var p3: Vector3 = b_pts[j]
+		var mid_out: Vector3 = ((p0 + p1 + p2 + p3) * 0.25) - Vector3(0.0, y_bot + height * 0.5, 0.0)
+		var out_n: Vector3 = (p1 - p0).cross(p3 - p0).normalized()
+		if out_n.dot(mid_out) < 0.0:
+			out_n = -out_n
+		_append_quad(verts, norms, uvs, indices, p0, p1, p2, p3, out_n)
+
+	# Deck top cap (split into pointed bow triangle + main deck quad)
+	_append_quad(verts, norms, uvs, indices, t_pts[0], t_pts[1], t_pts[4], t_pts[0], Vector3.UP)
+	_append_quad(verts, norms, uvs, indices, t_pts[1], t_pts[2], t_pts[3], t_pts[4], Vector3.UP)
+	# Bottom keel cap
+	_append_quad(verts, norms, uvs, indices, b_pts[0], b_pts[4], b_pts[1], b_pts[0], Vector3.DOWN)
+	_append_quad(verts, norms, uvs, indices, b_pts[4], b_pts[3], b_pts[2], b_pts[1], Vector3.DOWN)
 
 
 static func _commit_surface(mesh: ArrayMesh, verts: PackedVector3Array, norms: PackedVector3Array, uvs: PackedVector2Array, indices: PackedInt32Array) -> void:

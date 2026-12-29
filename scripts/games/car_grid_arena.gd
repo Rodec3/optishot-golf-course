@@ -22,13 +22,15 @@ enum ArenaState {
 	DOOR_CLOSING,
 }
 
+const PbrMetalPaintShader = preload("res://shaders/pbr_metal_paint.gdshader")
+
 const COLOR_NAMES: PackedStringArray = ["Red", "Blue", "Yellow", "Green", "Purple"]
 const CAR_PALETTE: Array[Color] = [
-	Color(0.95, 0.14, 0.22), # 0: Crimson Sports Red
-	Color(0.10, 0.50, 1.00), # 1: Electric Cobalt Blue
-	Color(1.00, 0.82, 0.08), # 2: Bright Taxi Yellow
-	Color(0.10, 0.84, 0.34), # 3: Neon Emerald Green
-	Color(0.72, 0.22, 0.98), # 4: Vivid Arcade Purple
+	Color(0.76, 0.08, 0.11), # 0: Metallic Crimson Red
+	Color(0.06, 0.28, 0.72), # 1: Sapphire Metallic Blue
+	Color(0.92, 0.68, 0.04), # 2: Racing Gold Yellow
+	Color(0.06, 0.50, 0.20), # 3: British Racing Emerald
+	Color(0.46, 0.12, 0.68), # 4: Deep Metallic Amethyst
 ]
 
 const CAR_WIDTH: float = 2.40
@@ -121,33 +123,36 @@ func _init_shared_assets() -> void:
 	_paint_mats.clear()
 	for i in range(CAR_PALETTE.size()):
 		var col: Color = CAR_PALETTE[i]
-		var pm := StandardMaterial3D.new()
-		pm.albedo_color = col
-		pm.metallic = 0.34
-		pm.roughness = 0.24
-		pm.clearcoat_enabled = true
-		pm.clearcoat = 0.72
-		pm.clearcoat_roughness = 0.16
-		pm.emission_enabled = true
-		pm.emission = col
-		pm.emission_energy_multiplier = 0.14
+		var pm := ShaderMaterial.new()
+		pm.shader = PbrMetalPaintShader
+		pm.set_shader_parameter("base_color", col)
+		pm.set_shader_parameter("metallic_val", 0.58)
+		pm.set_shader_parameter("roughness_val", 0.22)
+		pm.set_shader_parameter("clearcoat_val", 0.92)
+		pm.set_shader_parameter("panel_scale", 0.0)
+		pm.set_shader_parameter("weathering", 0.0)
 		_paint_mats.append(pm)
 
 	_glass_mat = StandardMaterial3D.new()
-	_glass_mat.albedo_color = Color(0.08, 0.14, 0.20)
-	_glass_mat.metallic = 0.45
-	_glass_mat.roughness = 0.12
+	_glass_mat.albedo_color = Color(0.04, 0.07, 0.11)
+	_glass_mat.metallic = 0.72
+	_glass_mat.roughness = 0.06
+	_glass_mat.clearcoat_enabled = true
+	_glass_mat.clearcoat = 1.0
+	_glass_mat.clearcoat_roughness = 0.04
 
 	_tire_mat = StandardMaterial3D.new()
-	_tire_mat.albedo_color = Color(0.10, 0.11, 0.13)
-	_tire_mat.roughness = 0.85
-	_tire_mat.metallic = 0.12
+	_tire_mat.albedo_color = Color(0.07, 0.08, 0.09)
+	_tire_mat.roughness = 0.88
+	_tire_mat.metallic = 0.08
 
 	_lights_mat = StandardMaterial3D.new()
-	_lights_mat.albedo_color = Color(1.0, 0.96, 0.84)
+	_lights_mat.albedo_color = Color(0.95, 0.96, 1.0)
+	_lights_mat.metallic = 0.75
+	_lights_mat.roughness = 0.15
 	_lights_mat.emission_enabled = true
-	_lights_mat.emission = Color(1.0, 0.94, 0.76)
-	_lights_mat.emission_energy_multiplier = 1.8
+	_lights_mat.emission = Color(1.0, 0.96, 0.86)
+	_lights_mat.emission_energy_multiplier = 1.35
 
 	_fire_mat = StandardMaterial3D.new()
 	_fire_mat.albedo_color = Color(1.0, 0.52, 0.08)
@@ -1100,61 +1105,134 @@ func _pulse_beacons(dt: float) -> void:
 			bm.emission_energy_multiplier = lerpf(0.4, 4.6, p)
 
 
-# --- PROCEDURAL 4-SURFACE STYLIZED 3D CAR MESH ---
+# --- PROCEDURAL 4-SURFACE SCULPTED 3D SPORTS COUPE MESH ---
 
 func _build_stylized_car_mesh() -> ArrayMesh:
 	var mesh := ArrayMesh.new()
 
-	# Surface 0: Painted Car Body (chassis, hood, cabin roof, rear spoiler lip)
+	# Surface 0: Painted Sculpted Sports-Coupe Body (tapered nose, flared fenders, sloped greenhouse roof, spoiler)
 	var b_v := PackedVector3Array()
 	var b_n := PackedVector3Array()
 	var b_u := PackedVector2Array()
 	var b_i := PackedInt32Array()
-	# Main lower body chassis (faces +Z toward tee)
-	_append_box(b_v, b_n, b_u, b_i, Vector3(0.0, 0.64, 0.0), Vector3(2.26, 0.68, 4.02))
-	# Hood front nose slight step
-	_append_box(b_v, b_n, b_u, b_i, Vector3(0.0, 0.56, 1.88), Vector3(2.14, 0.44, 0.42))
-	# Cabin roof cap (bright painted top so color reads vividly from elevated tee!)
-	_append_box(b_v, b_n, b_u, b_i, Vector3(0.0, 1.50, -0.18), Vector3(1.86, 0.22, 1.92))
-	# Rear sporty spoiler wing
-	_append_box(b_v, b_n, b_u, b_i, Vector3(0.0, 1.14, -1.84), Vector3(2.06, 0.12, 0.34))
+	# Lower sculpted beltline chassis (slightly flared sides, faces +Z toward tee)
+	_append_tapered_block(b_v, b_n, b_u, b_i, Vector3(0.0, 0.34, 0.0), 2.30, 3.85, 2.18, 3.55, 0.56)
+	# Sloped aerodynamic hood tapering gently downward toward the front grille (+Z)
+	_append_tapered_block(b_v, b_n, b_u, b_i, Vector3(0.0, 0.88, 1.32), 2.12, 1.48, 1.92, 1.12, 0.16)
+	# Sculpted front nose bumper lip
+	_append_tapered_block(b_v, b_n, b_u, b_i, Vector3(0.0, 0.30, 1.94), 2.16, 0.44, 1.96, 0.30, 0.52)
+	# Rear quarter deck / trunk
+	_append_tapered_block(b_v, b_n, b_u, b_i, Vector3(0.0, 0.88, -1.52), 2.14, 0.92, 1.98, 0.78, 0.18)
+	# Tapered roof panel (clear metallic paint reads crisply from tee!)
+	_append_tapered_block(b_v, b_n, b_u, b_i, Vector3(0.0, 1.42, -0.22), 1.66, 1.72, 1.54, 1.52, 0.14)
+	# Side wing mirrors
+	for side: float in [-1.0, 1.0]:
+		_append_box(b_v, b_n, b_u, b_i, Vector3(side * 1.14, 1.02, 0.45), Vector3(0.24, 0.14, 0.22))
+	# Rear aerodynamic wing spoiler + struts
+	_append_box(b_v, b_n, b_u, b_i, Vector3(0.0, 1.18, -1.86), Vector3(2.04, 0.08, 0.30))
+	for sx: float in [-0.72, 0.72]:
+		_append_box(b_v, b_n, b_u, b_i, Vector3(sx, 1.08, -1.82), Vector3(0.08, 0.18, 0.16))
 	_commit_surface(mesh, b_v, b_n, b_u, b_i)
 
-	# Surface 1: Dark Tinted Greenhouse / Windshield / Side Windows
+	# Surface 1: Sloped Tinted Glass Cabin (raked windshield + fastback rear glass + side windows)
 	var g_v := PackedVector3Array()
 	var g_n := PackedVector3Array()
 	var g_u := PackedVector2Array()
 	var g_i := PackedInt32Array()
-	_append_box(g_v, g_n, g_u, g_i, Vector3(0.0, 1.20, -0.14), Vector3(1.90, 0.50, 2.08))
-	# Angled windshield wedge look (front slight extension)
-	_append_box(g_v, g_n, g_u, g_i, Vector3(0.0, 1.12, 0.88), Vector3(1.82, 0.32, 0.42))
+	_append_tapered_block(g_v, g_n, g_u, g_i, Vector3(0.0, 0.90, -0.16), 2.02, 2.52, 1.62, 1.66, 0.54)
 	_commit_surface(mesh, g_v, g_n, g_u, g_i)
 
-	# Surface 2: 4 Wheels + Front/Rear Dark Bumpers & Grille
+	# Surface 2: 4 Cylindrical 12-Sided Tires + Front Mesh Grille + Rear Diffuser
 	var t_v := PackedVector3Array()
 	var t_n := PackedVector3Array()
 	var t_u := PackedVector2Array()
 	var t_i := PackedInt32Array()
-	for wx: float in [-1.14, 1.14]:
+	for wx: float in [-1.06, 1.06]:
 		for wz: float in [-1.26, 1.26]:
-			_append_box(t_v, t_n, t_u, t_i, Vector3(wx, 0.36, wz), Vector3(0.32, 0.72, 0.74))
-	# Front dark grille + lower bumper
-	_append_box(t_v, t_n, t_u, t_i, Vector3(0.0, 0.38, 2.08), Vector3(1.96, 0.24, 0.16))
-	# Rear bumper
-	_append_box(t_v, t_n, t_u, t_i, Vector3(0.0, 0.38, -2.04), Vector3(2.06, 0.24, 0.16))
+			_append_wheel_cyl(t_v, t_n, t_u, t_i, Vector3(wx, 0.37, wz), 0.37, 0.30, 12)
+	# Front dark intake grille & splitter
+	_append_box(t_v, t_n, t_u, t_i, Vector3(0.0, 0.40, 2.12), Vector3(1.68, 0.24, 0.12))
+	_append_box(t_v, t_n, t_u, t_i, Vector3(0.0, 0.22, 2.10), Vector3(2.14, 0.08, 0.22))
+	# Rear sports diffuser
+	_append_box(t_v, t_n, t_u, t_i, Vector3(0.0, 0.30, -2.02), Vector3(1.98, 0.22, 0.16))
 	_commit_surface(mesh, t_v, t_n, t_u, t_i)
 
-	# Surface 3: Bright Emissive Headlights (front +Z) & Taillight Bar (back -Z)
+	# Surface 3: Alloy Wheel Rims + Sleek LED Headlights (+Z) & Rear Light Bar (-Z)
 	var l_v := PackedVector3Array()
 	var l_n := PackedVector3Array()
 	var l_u := PackedVector2Array()
 	var l_i := PackedInt32Array()
 	for hx: float in [-0.74, 0.74]:
-		_append_box(l_v, l_n, l_u, l_i, Vector3(hx, 0.68, 2.08), Vector3(0.46, 0.20, 0.10))
-		_append_box(l_v, l_n, l_u, l_i, Vector3(hx, 0.72, -2.04), Vector3(0.50, 0.18, 0.10))
+		_append_box(l_v, l_n, l_u, l_i, Vector3(hx, 0.64, 2.12), Vector3(0.46, 0.14, 0.08))
+		_append_box(l_v, l_n, l_u, l_i, Vector3(hx, 0.74, -2.00), Vector3(0.54, 0.12, 0.08))
+	# Chrome alloy rim caps on each wheel
+	for wx: float in [-1.18, 1.18]:
+		for wz: float in [-1.26, 1.26]:
+			_append_wheel_cyl(l_v, l_n, l_u, l_i, Vector3(wx, 0.37, wz), 0.22, 0.08, 10)
 	_commit_surface(mesh, l_v, l_n, l_u, l_i)
 
 	return mesh
+
+
+static func _append_tapered_block(verts: PackedVector3Array, norms: PackedVector3Array, uvs: PackedVector2Array, indices: PackedInt32Array, base_center: Vector3, bot_w: float, bot_l: float, top_w: float, top_l: float, height: float) -> void:
+	## Frustum / sloped prism resting at base_center.y and rising +height along +Y.
+	var bw: float = bot_w * 0.5
+	var bl: float = bot_l * 0.5
+	var tw: float = top_w * 0.5
+	var tl: float = top_l * 0.5
+	var y0: float = base_center.y
+	var y1: float = base_center.y + height
+	var cx: float = base_center.x
+	var cz: float = base_center.z
+
+	var b00 := Vector3(cx - bw, y0, cz - bl)
+	var b10 := Vector3(cx + bw, y0, cz - bl)
+	var b11 := Vector3(cx + bw, y0, cz + bl)
+	var b01 := Vector3(cx - bw, y0, cz + bl)
+
+	var t00 := Vector3(cx - tw, y1, cz - tl)
+	var t10 := Vector3(cx + tw, y1, cz - tl)
+	var t11 := Vector3(cx + tw, y1, cz + tl)
+	var t01 := Vector3(cx - tw, y1, cz + tl)
+
+	_append_quad(verts, norms, uvs, indices, t00, t10, t11, t01, Vector3.UP)
+	_append_quad(verts, norms, uvs, indices, b01, b11, b10, b00, Vector3.DOWN)
+	var n_back: Vector3 = (t01 - b01).cross(b11 - b01).normalized()
+	if n_back.z < 0.0:
+		n_back = -n_back
+	_append_quad(verts, norms, uvs, indices, b01, t01, t11, b11, n_back)
+	var n_front: Vector3 = (t10 - b10).cross(b00 - b10).normalized()
+	if n_front.z > 0.0:
+		n_front = -n_front
+	_append_quad(verts, norms, uvs, indices, b10, t10, t00, b00, n_front)
+	var n_right: Vector3 = (t11 - b11).cross(b10 - b11).normalized()
+	if n_right.x < 0.0:
+		n_right = -n_right
+	_append_quad(verts, norms, uvs, indices, b11, t11, t10, b10, n_right)
+	var n_left: Vector3 = (t00 - b00).cross(b01 - b00).normalized()
+	if n_left.x > 0.0:
+		n_left = -n_left
+	_append_quad(verts, norms, uvs, indices, b00, t00, t01, b01, n_left)
+
+
+static func _append_wheel_cyl(verts: PackedVector3Array, norms: PackedVector3Array, uvs: PackedVector2Array, indices: PackedInt32Array, center: Vector3, radius: float, width_x: float, segs: int) -> void:
+	## Cylindrical wheel oriented along the X axle.
+	var hx: float = width_x * 0.5
+	var left_c := center + Vector3(-hx, 0.0, 0.0)
+	var right_c := center + Vector3(hx, 0.0, 0.0)
+	for i in range(segs):
+		var a0: float = (float(i) / float(segs)) * TAU
+		var a1: float = (float(i + 1) / float(segs)) * TAU
+		var p0_l := left_c + Vector3(0.0, cos(a0) * radius, sin(a0) * radius)
+		var p1_l := left_c + Vector3(0.0, cos(a1) * radius, sin(a1) * radius)
+		var p0_r := right_c + Vector3(0.0, cos(a0) * radius, sin(a0) * radius)
+		var p1_r := right_c + Vector3(0.0, cos(a1) * radius, sin(a1) * radius)
+		var mid_a: float = (a0 + a1) * 0.5
+		var tread_n := Vector3(0.0, cos(mid_a), sin(mid_a)).normalized()
+		_append_quad(verts, norms, uvs, indices, p0_l, p1_l, p1_r, p0_r, tread_n)
+		# Left & right wheel hub caps
+		_append_quad(verts, norms, uvs, indices, left_c, p1_l, p0_l, left_c, Vector3.LEFT)
+		_append_quad(verts, norms, uvs, indices, right_c, p0_r, p1_r, right_c, Vector3.RIGHT)
 
 
 static func _commit_surface(mesh: ArrayMesh, verts: PackedVector3Array, norms: PackedVector3Array, uvs: PackedVector2Array, indices: PackedInt32Array) -> void:
