@@ -242,7 +242,7 @@ func _step_flight(dt: float) -> void:
 	# Check upright GolfDartboard swept intersection (Golf Darts)
 	_check_dartboard_collision(prev_pos, global_position)
 
-	# Check CarGridArena 10x20 car lot swept collision (Car Smash Chain Reaction)
+	# Check CarGridArena 8x15 car lot swept collision (Car Smash Chain Reaction)
 	_check_car_grid_collision(prev_pos, global_position)
 
 	# Check NavalFleetArena warships out in the ocean (Naval Strike)

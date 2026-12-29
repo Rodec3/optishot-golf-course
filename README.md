@@ -19,8 +19,8 @@ Press **`Esc`** (or click **`COURSES & GAMES`** in the HUD) to switch anytime—
    - Fire golf shots off an elevated coastal cliff into an open ocean bay to sink **5 warship classes** (Patrol Boats, Submarines, Destroyers, Heavy Cruisers, and flagship Aircraft Carriers).
    - Features deck fires & rising smoke on damaged hulls, dramatic capsizing & sinking animations, tall 3D ocean splashes on misses, live naval radar minimap, 3 harbors (**Anchor Bay**, **Moving Convoy**, **Open Sea Armada**), and configurable score limits (`300 / 500 / 800 / 1200` pts).
 2. **Car Smash — Chain Reaction (`courses/game_car_smash.json`) — 1–4 Players**
-   - 10 wide × 20 deep parking lot packed with 200 randomly 5-colored 3D cars and a giant animated roll-up refill garage at the back.
-   - Impacting a car triggers an 8-directional chain-reaction explosion across all adjacent matching-color cars for escalating combo points (`10, 15, 20…`), then opens the back garage door to drive in fresh random-colored cars. Configurable score limit (`250 / 500 / 1000 / 2000` pts), live color-coded minimap radar, and 3 distance lots.
+   - 8 wide × 15 deep parking lot packed with 120 randomly 5-colored 3D sports coupes plus special **Power-Up Cars** (**Bomb 3×3**, **Rainbow Wild**, and **2× Gold Multiplier**) and an architectural animated roll-up **GARAGE** at the back.
+   - Impacting a car triggers dramatic step-by-step 8-directional chain-reaction explosions across matching colors & power-ups, pauses 2 seconds for the smoke to clear, then opens the GARAGE door to drive in fresh cars. Configurable score limit (`250 / 500 / 1000 / 2000` pts), live color + power-up minimap radar, and 3 distance lots.
 3. **Golf Darts — Race to 200 (`courses/game_dartboard.json`) — 1–4 Players**
    - Giant upright regulation 20-segment dartboard (`65 / 85 / 110 yds`) with exact Double/Triple/Bullseye scoring, sticky color-coded 3D dart pins, `3 Darts/Turn` or `1 Dart/Turn` mode, and live Race-to-200 progress bars.
 4. **Voxel Demolition (`courses/game_voxel_demolition.json`)**

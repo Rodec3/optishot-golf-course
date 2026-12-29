@@ -54,7 +54,7 @@ const CATALOG_GAMES := [
 	{
 		"title": "Car Smash — Chain Reaction",
 		"badge": "1-4 Players",
-		"description": "Blast a 10x20 grid of 5-color cars! Matching colors chain-explode & refill from the garage!",
+		"description": "Blast an 8x15 lot of 5-color cars + Bomb, Wild & 2X Gold power-ups! Refills from the GARAGE!",
 		"path": "res://courses/game_car_smash.json",
 		"accent": Color(0.68, 0.24, 0.12),
 	},
@@ -558,10 +558,13 @@ func _on_car_grid_hit(info: Dictionary) -> void:
 	var pts: int = int(info.get("points", 0))
 	var cluster_sz: int = int(info.get("cluster_size", 1))
 	var col_name: String = str(info.get("color_name", "Car"))
+	var mult: int = int(info.get("multiplier", 1))
+	var bombs_hit: int = int(info.get("bombs_hit", 0))
+	var rainbows_hit: int = int(info.get("rainbows_hit", 0))
 	var cluster_center: Vector3 = info.get("cluster_center", info["hit_pos"])
 	var goal_pts: int = CAR_SCORE_LIMITS[car_score_limit_idx]
 
-	var shake: float = clampf(0.18 + float(cluster_sz) * 0.06, 0.22, 0.78)
+	var shake: float = clampf(0.18 + float(cluster_sz) * 0.06 + float(bombs_hit) * 0.14, 0.22, 0.85)
 	cam.focus_on_impact(cluster_center, shake, Vector3(0.0, 18.0, 28.0))
 
 	pl["score"] = int(pl["score"]) + pts
@@ -571,17 +574,26 @@ func _on_car_grid_hit(info: Dictionary) -> void:
 		pl["best_chain"] = cluster_sz
 		pl["best_chain_pts"] = pts
 
+	var pu_tags: PackedStringArray = PackedStringArray()
+	if bombs_hit > 0:
+		pu_tags.append("BOMB 3x3")
+	if rainbows_hit > 0:
+		pu_tags.append("WILD")
+	if mult > 1:
+		pu_tags.append("%dX GOLD" % mult)
+	var pu_str: String = (" [%s]" % " + ".join(pu_tags)) if not pu_tags.is_empty() else ""
+
 	var new_score: int = int(pl["score"])
 	if new_score >= goal_pts:
 		car_winner_idx = car_active_player_idx
 		hole_completed = true
-		hud.show_toast("%s WINS!!  %dx %s CHAIN (+%d) -> %d PTS!" % [
-			str(pl["name"]).to_upper(), cluster_sz, col_name.to_upper(), pts, new_score
+		hud.show_toast("%s WINS!!  %dx CHAIN%s (+%d) -> %d PTS!" % [
+			str(pl["name"]).to_upper(), cluster_sz, pu_str, pts, new_score
 		], 4.6)
-	elif cluster_sz >= 2:
-		hud.show_toast("%s: %dx %s CHAIN EXPLOSION!  +%d PTS  (%d / %d)" % [
-			str(pl["name"]), cluster_sz, col_name.to_upper(), pts, new_score, goal_pts
-		], 3.2)
+	elif cluster_sz >= 2 or not pu_tags.is_empty():
+		hud.show_toast("%s: %dx %s CHAIN%s  +%d PTS  (%d / %d)" % [
+			str(pl["name"]), cluster_sz, col_name.to_upper(), pu_str, pts, new_score, goal_pts
+		], 3.4)
 	else:
 		hud.show_toast("%s: %s CAR BOOM!  +%d PTS  (%d / %d)" % [
 			str(pl["name"]), col_name.to_upper(), pts, new_score, goal_pts
@@ -1110,10 +1122,10 @@ func _handle_car_grid_shot_end(_result: Dictionary) -> void:
 	if car_last_hit_info.is_empty():
 		hud.show_toast("%s: MISSED THE CAR LOT (0 pts)" % str(pl["name"]), 2.2)
 
-	# Wait for the chain explosion waves + back garage door refill animation to finish!
+	# Wait for the slower chain explosion waves + 2-second pause + GARAGE door refill animation to finish!
 	var cg := course_builder.active_car_grid
 	var wait_s: float = 0.0
-	while cg != null and cg.is_busy() and wait_s < 8.5:
+	while cg != null and cg.is_busy() and wait_s < 24.0:
 		await get_tree().create_timer(0.18).timeout
 		wait_s += 0.18
 		if course.mode != "car_grid":
@@ -1526,7 +1538,7 @@ func _refresh_hud_and_bridge() -> void:
 				cur_p_name = str(cp["name"])
 				cur_p_score = int(cp["score"])
 			hud_payload["headline"] = "%s  •  FIRST TO %d" % [str(h.get("name", "CAR SMASH")).to_upper(), goal_pts]
-			hud_payload["subline"] = "10x20 GRID (5 COLORS)  |  MATCHING NEIGHBORS CHAIN-EXPLODE!"
+			hud_payload["subline"] = "8x15 LOT (5 COLORS)  |  BOMB 3x3 • WILD • 2X GOLD POWER-UPS!"
 			hud_payload["status_line"] = "UP NOW: %s  (SHOT %d / %d)  •  TURN +%d" % [cur_p_name.to_upper(), car_shot_in_turn, car_shots_per_turn, car_turn_points]
 			hud_payload["primary_metric_text"] = "%d YDS" % roundi(dist_yd)
 			hud_payload["secondary_metric_text"] = "%s: %d/%d" % [cur_p_name.to_upper(), cur_p_score, goal_pts]

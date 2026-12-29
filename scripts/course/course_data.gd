@@ -233,13 +233,13 @@ func _car_grid_pad_signed_dist(x: float, z: float) -> float:
 		return 999.0
 	var cx: float = float(car_grid_spec.get("x", 0.0))
 	var fz: float = float(car_grid_spec.get("front_z", -42.0))
-	var g_cols: int = int(car_grid_spec.get("cols", 10))
-	var g_rows: int = int(car_grid_spec.get("rows", 20))
-	var g_cx: float = float(car_grid_spec.get("cell_x", 3.2))
-	var g_cz: float = float(car_grid_spec.get("cell_z", 4.6))
-	var half_w: float = float(g_cols) * g_cx * 0.5 + 6.0
+	var g_cols: int = int(car_grid_spec.get("cols", 8))
+	var g_rows: int = int(car_grid_spec.get("rows", 15))
+	var g_cx: float = float(car_grid_spec.get("cell_x", 3.5))
+	var g_cz: float = float(car_grid_spec.get("cell_z", 4.9))
+	var half_w: float = float(g_cols) * g_cx * 0.5 + 8.5
 	var z_max: float = fz + 5.0
-	var z_min: float = fz - float(g_rows) * g_cz - 19.0
+	var z_min: float = fz - float(g_rows) * g_cz - 22.0
 	var dx: float = absf(x - cx) - half_w
 	var z_mid: float = (z_max + z_min) * 0.5
 	var z_half: float = (z_max - z_min) * 0.5
@@ -289,7 +289,7 @@ func _get_smooth_height_at(x: float, z: float) -> float:
 		blend = blend * blend * (3.0 - 2.0 * blend)
 		h = lerpf(center_h, h, blend)
 
-	# Level flat asphalt pad for Car Smash 10x20 parking lot and back garage building
+	# Level flat asphalt pad for Car Smash 8x15 parking lot and back GARAGE building
 	if not car_grid_spec.is_empty():
 		var lot_sd: float = _car_grid_pad_signed_dist(x, z)
 		if lot_sd < 10.0:

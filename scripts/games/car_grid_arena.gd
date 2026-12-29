@@ -1,14 +1,15 @@
 extends Node3D
 class_name CarGridArena
 
-## 10x20 Car Grid Chain-Reaction Demolition Arena:
-## - 10 wide x 20 deep parking lot packed with randomly 5-colored stylized 3D cars
-## - Large industrial garage building & animated segmented roll-up garage door at the back
-## - Swept ball collision detonates the impacted car and travels in BFS waves across all
-##   matching-color adjacent cars in ANY direction (8-way: orthogonal + diagonal)
+## 8x15 Car Grid Chain-Reaction Demolition Arena + Power-Up Cars:
+## - 8 wide x 15 deep parking lot packed with randomly 5-colored 3D sports coupes + Power-Up Cars
+##   (Bomb 3x3 Car, Rainbow Wild Car, and 2X Gold Multiplier Car)
+## - Architectural motorsport pit GARAGE building & 10-slat animated roll-up door at the back
+## - Swept ball collision detonates the impacted car and travels in slower, dramatic BFS waves
+##   across all matching-color adjacent cars (8-way) and connected power-ups
 ## - Fireball bursts, flying gravity debris, floating combo popups, and flashing garage beacons
-## - After the chain explosion, the back garage door rolls open, surviving cars pull forward,
-##   and new randomly colored cars drive out of the garage to refill all empty rows/slots!
+## - After a 2-second pause, the back GARAGE door rolls open, surviving cars pull forward,
+##   and new randomly colored + power-up cars drive out of the garage to refill all empty slots!
 
 signal grid_changed()
 signal refill_started(garage_focus: Vector3)
@@ -24,6 +25,11 @@ enum ArenaState {
 
 const PbrMetalPaintShader = preload("res://shaders/pbr_metal_paint.gdshader")
 
+const POWERUP_NONE: int = 0
+const POWERUP_BOMB: int = 1
+const POWERUP_RAINBOW: int = 2
+const POWERUP_GOLD: int = 3
+
 const COLOR_NAMES: PackedStringArray = ["Red", "Blue", "Yellow", "Green", "Purple"]
 const CAR_PALETTE: Array[Color] = [
 	Color(0.76, 0.08, 0.11), # 0: Metallic Crimson Red
@@ -36,32 +42,40 @@ const CAR_PALETTE: Array[Color] = [
 const CAR_WIDTH: float = 2.40
 const CAR_LENGTH: float = 4.15
 const CAR_HEIGHT: float = 1.65
-const WAVE_INTERVAL_SEC: float = 0.105
-const POST_BLAST_PAUSE_SEC: float = 0.45
-const DOOR_SLAT_COUNT: int = 8
-const DOOR_OPEN_HEIGHT: float = 5.4
-const DOOR_ANIM_SPEED: float = 1.65
+const WAVE_INTERVAL_SEC: float = 0.32     # Slower, dramatic step-by-step chain reaction!
+const POST_BLAST_PAUSE_SEC: float = 2.0   # Full 2-second pause before GARAGE door opens & refills
+const DOOR_SLAT_COUNT: int = 10
+const DOOR_OPEN_HEIGHT: float = 5.5
+const DOOR_ANIM_SPEED: float = 1.25
 
-var cols: int = 10
-var rows: int = 20
-var cell_x: float = 3.2
-var cell_z: float = 4.6
+var cols: int = 8
+var rows: int = 15
+var cell_x: float = 3.5
+var cell_z: float = 4.9
 var lot_center_x: float = 0.0
 var front_row_z: float = -42.0
 var lot_ground_y: float = 0.0
-var garage_z: float = -136.0
-var lot_half_width: float = 16.0
+var garage_z: float = -117.0
+var lot_half_width: float = 14.0
 
 var state: int = ArenaState.IDLE
 
 # Flat grid arrays of size cols * rows: idx = r * cols + c
 # Row 0 = front row (closest to tee, most positive Z); Row (rows - 1) = back row (closest to garage)
 var _grid_colors: PackedInt32Array = PackedInt32Array()
-var _grid_nodes: Array = [] # MeshInstance3D or null
+var _grid_powerups: PackedInt32Array = PackedInt32Array()
+var _grid_nodes: Array = [] # Node3D (car root) or null
 
 # Shared procedural 4-surface car mesh & materials
 var _car_mesh: ArrayMesh
 var _paint_mats: Array = []
+var _bomb_paint_mat: ShaderMaterial
+var _rainbow_paint_mat: ShaderMaterial
+var _gold_paint_mat: ShaderMaterial
+var _bomb_beacon_mat: StandardMaterial3D
+var _rainbow_beacon_mat: StandardMaterial3D
+var _gold_beacon_mat: StandardMaterial3D
+var _beacon_pod_mesh: SphereMesh
 var _glass_mat: StandardMaterial3D
 var _tire_mat: StandardMaterial3D
 var _lights_mat: StandardMaterial3D
@@ -82,22 +96,26 @@ var _door_slat_base_y: PackedFloat32Array = PackedFloat32Array()
 var _beacon_mats: Array = []
 var _door_open_amount: float = 0.0
 var _door_lintel_y: float = 5.5
+var _anim_time: float = 0.0
 
 # Active chain-reaction explosion wave queue
-var _pending_waves: Array = []   # Array of { "time": float, "col": int, "row": int, "color_idx": int, "step_pts": int, "is_last": bool }
+var _pending_waves: Array = []
 var _wave_clock: float = 0.0
 var _post_blast_timer: float = 0.0
 var _last_cluster_size: int = 0
 var _last_cluster_points: int = 0
 var _last_cluster_color_idx: int = 0
+var _last_cluster_mult: int = 1
+var _last_cluster_bombs: int = 0
+var _last_cluster_rainbows: int = 0
 var _last_cluster_center: Vector3 = Vector3.ZERO
 var _beacon_blink_time: float = 0.0
 
 # Active animated refill cars
-var _moving_cars: Array = [] # Array of { "node": MeshInstance3D, "start_pos": Vector3, "end_pos": Vector3, "t": float, "duration": float, "col": int, "row": int }
+var _moving_cars: Array = []
 
 # Active visual effects (fireballs, smoke, debris chunks, popups)
-var _fx_particles: Array = [] # Array of { "node": Node3D, "vel": Vector3, "rot_vel": Vector3, "age": float, "life": float, "kind": String, "base_scale": float }
+var _fx_particles: Array = []
 
 var _rng: RandomNumberGenerator = RandomNumberGenerator.new()
 
@@ -132,6 +150,58 @@ func _init_shared_assets() -> void:
 		pm.set_shader_parameter("panel_scale", 0.0)
 		pm.set_shader_parameter("weathering", 0.0)
 		_paint_mats.append(pm)
+
+	# Power-Up Car Special Materials
+	_bomb_paint_mat = ShaderMaterial.new()
+	_bomb_paint_mat.shader = PbrMetalPaintShader
+	_bomb_paint_mat.set_shader_parameter("base_color", Color(0.08, 0.08, 0.10))
+	_bomb_paint_mat.set_shader_parameter("metallic_val", 0.45)
+	_bomb_paint_mat.set_shader_parameter("roughness_val", 0.34)
+	_bomb_paint_mat.set_shader_parameter("clearcoat_val", 0.40)
+	_bomb_paint_mat.set_shader_parameter("panel_scale", 0.6)
+	_bomb_paint_mat.set_shader_parameter("weathering", 0.15)
+
+	_rainbow_paint_mat = ShaderMaterial.new()
+	_rainbow_paint_mat.shader = PbrMetalPaintShader
+	_rainbow_paint_mat.set_shader_parameter("base_color", Color(0.15, 0.85, 0.95))
+	_rainbow_paint_mat.set_shader_parameter("metallic_val", 0.78)
+	_rainbow_paint_mat.set_shader_parameter("roughness_val", 0.14)
+	_rainbow_paint_mat.set_shader_parameter("clearcoat_val", 1.0)
+	_rainbow_paint_mat.set_shader_parameter("panel_scale", 0.0)
+	_rainbow_paint_mat.set_shader_parameter("weathering", 0.0)
+
+	_gold_paint_mat = ShaderMaterial.new()
+	_gold_paint_mat.shader = PbrMetalPaintShader
+	_gold_paint_mat.set_shader_parameter("base_color", Color(1.0, 0.80, 0.22))
+	_gold_paint_mat.set_shader_parameter("metallic_val", 0.95)
+	_gold_paint_mat.set_shader_parameter("roughness_val", 0.12)
+	_gold_paint_mat.set_shader_parameter("clearcoat_val", 1.0)
+	_gold_paint_mat.set_shader_parameter("panel_scale", 0.0)
+	_gold_paint_mat.set_shader_parameter("weathering", 0.0)
+
+	_bomb_beacon_mat = StandardMaterial3D.new()
+	_bomb_beacon_mat.albedo_color = Color(1.0, 0.20, 0.08)
+	_bomb_beacon_mat.emission_enabled = true
+	_bomb_beacon_mat.emission = Color(1.0, 0.26, 0.06)
+	_bomb_beacon_mat.emission_energy_multiplier = 3.6
+
+	_rainbow_beacon_mat = StandardMaterial3D.new()
+	_rainbow_beacon_mat.albedo_color = Color(0.45, 0.96, 1.0)
+	_rainbow_beacon_mat.emission_enabled = true
+	_rainbow_beacon_mat.emission = Color(0.55, 0.96, 1.0)
+	_rainbow_beacon_mat.emission_energy_multiplier = 2.8
+
+	_gold_beacon_mat = StandardMaterial3D.new()
+	_gold_beacon_mat.albedo_color = Color(1.0, 0.88, 0.26)
+	_gold_beacon_mat.emission_enabled = true
+	_gold_beacon_mat.emission = Color(1.0, 0.84, 0.18)
+	_gold_beacon_mat.emission_energy_multiplier = 2.8
+
+	_beacon_pod_mesh = SphereMesh.new()
+	_beacon_pod_mesh.radius = 0.34
+	_beacon_pod_mesh.height = 0.56
+	_beacon_pod_mesh.radial_segments = 12
+	_beacon_pod_mesh.rings = 8
 
 	_glass_mat = StandardMaterial3D.new()
 	_glass_mat.albedo_color = Color(0.04, 0.07, 0.11)
@@ -210,10 +280,10 @@ func build_from_spec(spec: Dictionary, ground_y: float) -> void:
 	_moving_cars.clear()
 	_fx_particles.clear()
 
-	cols = clampi(int(spec.get("cols", 10)), 4, 16)
-	rows = clampi(int(spec.get("rows", 20)), 4, 28)
-	cell_x = float(spec.get("cell_x", 3.2))
-	cell_z = float(spec.get("cell_z", 4.6))
+	cols = clampi(int(spec.get("cols", 8)), 4, 16)
+	rows = clampi(int(spec.get("rows", 15)), 4, 28)
+	cell_x = float(spec.get("cell_x", 3.5))
+	cell_z = float(spec.get("cell_z", 4.9))
 	lot_center_x = float(spec.get("x", 0.0))
 	front_row_z = float(spec.get("front_z", -42.0))
 	lot_ground_y = ground_y
@@ -225,6 +295,18 @@ func build_from_spec(spec: Dictionary, ground_y: float) -> void:
 	_build_parking_lot_surface()
 	_build_garage_building()
 	reset_car_grid()
+
+
+func _roll_powerup() -> int:
+	# ~6.0% chance for a power-up car (~7 special cars across an 8x15 lot of 120 cars)
+	var roll: float = _rng.randf()
+	if roll < 0.022:
+		return POWERUP_BOMB
+	if roll < 0.042:
+		return POWERUP_RAINBOW
+	if roll < 0.060:
+		return POWERUP_GOLD
+	return POWERUP_NONE
 
 
 func reset_car_grid() -> void:
@@ -242,14 +324,31 @@ func reset_car_grid() -> void:
 
 	var total_cells: int = cols * rows
 	_grid_colors.resize(total_cells)
+	_grid_powerups.resize(total_cells)
 	_grid_nodes.resize(total_cells)
 
+	var pu_counts: Array[int] = [0, 0, 0, 0]
 	for r in range(rows):
 		for c in range(cols):
 			var idx: int = r * cols + c
 			var color_idx: int = _rng.randi_range(0, CAR_PALETTE.size() - 1)
+			var pu_id: int = _roll_powerup()
 			_grid_colors[idx] = color_idx
-			var car_node := _spawn_car_mesh(color_idx, _cell_to_world(c, r))
+			_grid_powerups[idx] = pu_id
+			pu_counts[pu_id] += 1
+
+	# Guarantee at least 1 Bomb, 1 Rainbow Wild, and 1 Gold 2x car on every fresh lot
+	var guaranteed: Array[int] = [POWERUP_BOMB, POWERUP_RAINBOW, POWERUP_GOLD]
+	for g_pu: int in guaranteed:
+		if pu_counts[g_pu] == 0:
+			var rc: int = _rng.randi_range(1, maxi(1, cols - 2))
+			var rr: int = _rng.randi_range(2, maxi(2, rows - 3))
+			_grid_powerups[rr * cols + rc] = g_pu
+
+	for r in range(rows):
+		for c in range(cols):
+			var idx: int = r * cols + c
+			var car_node := _spawn_car_mesh(_grid_colors[idx], _grid_powerups[idx], _cell_to_world(c, r))
 			_grid_nodes[idx] = car_node
 
 	emit_signal("grid_changed")
@@ -265,9 +364,9 @@ func get_lot_center_world() -> Vector3:
 
 
 func get_garage_focus_point() -> Vector3:
-	# Point overlooking the back half of the car lot + giant garage door
+	# Point overlooking the back half of the car lot + architectural GARAGE
 	var focus_z: float = lerpf(front_row_z, garage_z, 0.72)
-	return Vector3(lot_center_x, lot_ground_y + 3.2, focus_z)
+	return Vector3(lot_center_x, lot_ground_y + 3.4, focus_z)
 
 
 func get_grid_snapshot() -> Dictionary:
@@ -279,6 +378,7 @@ func get_grid_snapshot() -> Dictionary:
 		"cell_x": cell_x,
 		"cell_z": cell_z,
 		"colors": _grid_colors,
+		"powerups": _grid_powerups,
 		"palette": CAR_PALETTE,
 		"garage_z": garage_z,
 	}
@@ -292,21 +392,25 @@ static func compute_chain_points(count: int) -> int:
 	return (5 * count * (count + 3)) / 2
 
 
-static func find_connected_cluster(grid_colors: PackedInt32Array, grid_cols: int, grid_rows: int, start_c: int, start_r: int) -> Array:
-	## 8-directional BFS (orthogonal + diagonal) across matching-color cars.
-	## Returns an Array of Dictionaries: { "col": int, "row": int, "wave": int }
+static func find_connected_cluster(grid_colors: PackedInt32Array, grid_powerups: PackedInt32Array, grid_cols: int, grid_rows: int, start_c: int, start_r: int) -> Array:
+	## Power-up-aware 8-directional BFS (orthogonal + diagonal):
+	## - Normal cars chain to matching-color neighbors AND detonate touching Power-Up cars.
+	## - BOMB cars blast every car in a 3x3 radius regardless of color (and trigger any power-up caught).
+	## - RAINBOW (WILD) cars bridge into every adjacent car's color.
+	## - 2X GOLD cars chain with touching clusters and double the entire chain's points (stackable!).
 	if start_c < 0 or start_c >= grid_cols or start_r < 0 or start_r >= grid_rows:
 		return []
 	var start_idx: int = start_r * grid_cols + start_c
-	var target_color: int = grid_colors[start_idx]
-	if target_color < 0:
+	var start_color: int = grid_colors[start_idx]
+	if start_color < 0:
 		return []
+	var start_pu: int = grid_powerups[start_idx] if start_idx < grid_powerups.size() else POWERUP_NONE
 
 	var visited: PackedByteArray = PackedByteArray()
 	visited.resize(grid_cols * grid_rows)
 	visited.fill(0)
 
-	var queue: Array = [{ "col": start_c, "row": start_r, "wave": 0 }]
+	var queue: Array = [{ "col": start_c, "row": start_r, "wave": 0, "match_color": start_color }]
 	visited[start_idx] = 1
 	var results: Array = []
 	var head: int = 0
@@ -314,10 +418,14 @@ static func find_connected_cluster(grid_colors: PackedInt32Array, grid_cols: int
 	while head < queue.size():
 		var cur: Dictionary = queue[head]
 		head += 1
-		results.append(cur)
 		var cc: int = int(cur["col"])
 		var cr: int = int(cur["row"])
 		var cw: int = int(cur["wave"])
+		var match_c: int = int(cur["match_color"])
+		var cidx: int = cr * grid_cols + cc
+		var my_pu: int = grid_powerups[cidx] if cidx < grid_powerups.size() else POWERUP_NONE
+		var my_col: int = grid_colors[cidx]
+		results.append({ "col": cc, "row": cr, "wave": cw, "color_idx": my_col, "powerup": my_pu })
 
 		for dr in range(-1, 2):
 			for dc in range(-1, 2):
@@ -330,10 +438,37 @@ static func find_connected_cluster(grid_colors: PackedInt32Array, grid_cols: int
 				var nidx: int = nr * grid_cols + nc
 				if visited[nidx] != 0:
 					continue
-				if grid_colors[nidx] != target_color:
+				var n_col: int = grid_colors[nidx]
+				if n_col < 0:
 					continue
-				visited[nidx] = 1
-				queue.append({ "col": nc, "row": nr, "wave": cw + 1 })
+				var n_pu: int = grid_powerups[nidx] if nidx < grid_powerups.size() else POWERUP_NONE
+
+				var should_chain: bool = false
+				var next_match_color: int = match_c
+
+				var is_ortho: bool = (absi(dc) + absi(dr) == 1)
+				if my_pu == POWERUP_BOMB:
+					# Bomb blasts ALL 8 neighbors in a 3x3! Collateral normal cars stop unless they're power-ups.
+					should_chain = true
+					next_match_color = n_col if n_pu != POWERUP_NONE else -2
+				elif my_pu == POWERUP_RAINBOW:
+					# Wild car bridges orthogonally into every adjacent color (or all 8 neighbors on direct hit!)
+					if cw == 0 or is_ortho:
+						should_chain = true
+						next_match_color = n_col
+				elif my_pu == POWERUP_GOLD and cw == 0 and start_pu == POWERUP_GOLD:
+					# Directly hitting a 2X Gold car spreads into its adjacent orthogonal colors too!
+					if is_ortho:
+						should_chain = true
+						next_match_color = n_col
+				elif match_c >= 0:
+					if n_col == match_c or (n_pu != POWERUP_NONE and is_ortho):
+						should_chain = true
+						next_match_color = match_c
+
+				if should_chain:
+					visited[nidx] = 1
+					queue.append({ "col": nc, "row": nr, "wave": cw + 1, "match_color": next_match_color })
 
 	return results
 
@@ -345,12 +480,12 @@ func check_ball_segment(prev_pos: Vector3, curr_pos: Vector3, ball_vel: Vector3)
 
 	# 1. Check back garage wall/door rebound so long shots don't pass through the garage
 	var wall_z: float = garage_z + 0.5
-	var wall_half_w: float = lot_half_width + 4.0
+	var wall_half_w: float = lot_half_width + 7.2
 	if prev_pos.z >= wall_z and curr_pos.z <= wall_z:
 		var denom_w: float = prev_pos.z - curr_pos.z
 		var tw: float = clampf((prev_pos.z - wall_z) / denom_w, 0.0, 1.0) if absf(denom_w) > 0.0001 else 0.5
 		var wpt: Vector3 = prev_pos.lerp(curr_pos, tw)
-		if absf(wpt.x - lot_center_x) <= wall_half_w and wpt.y <= lot_ground_y + 11.5:
+		if absf(wpt.x - lot_center_x) <= wall_half_w and wpt.y <= lot_ground_y + 12.5:
 			var bounce_v := Vector3(ball_vel.x * 0.35, maxf(1.2, absf(ball_vel.y) * 0.25), absf(ball_vel.z) * 0.32 + 2.0)
 			return {
 				"hit": false,
@@ -360,7 +495,7 @@ func check_ball_segment(prev_pos: Vector3, curr_pos: Vector3, ball_vel: Vector3)
 			}
 
 	# 2. Fast reject if segment is well above all cars or outside lot footprint
-	var max_car_y: float = lot_ground_y + CAR_HEIGHT + 0.45
+	var max_car_y: float = lot_ground_y + CAR_HEIGHT + 0.55
 	if prev_pos.y > max_car_y and curr_pos.y > max_car_y:
 		return { "hit": false }
 
@@ -377,9 +512,9 @@ func check_ball_segment(prev_pos: Vector3, curr_pos: Vector3, ball_vel: Vector3)
 	# Sample swept segment against car AABBs (handles steep wedges & fast low stingers accurately)
 	var seg_len: float = prev_pos.distance_to(curr_pos)
 	var samples: int = clampi(ceili(seg_len / 0.35), 2, 14)
-	var half_w: float = CAR_WIDTH * 0.56
-	var half_l: float = CAR_LENGTH * 0.54
-	var car_top: float = lot_ground_y + CAR_HEIGHT + 0.22
+	var half_w: float = CAR_WIDTH * 0.58
+	var half_l: float = CAR_LENGTH * 0.56
+	var car_top: float = lot_ground_y + CAR_HEIGHT + 0.25
 
 	for s in range(samples + 1):
 		var t: float = float(s) / float(samples)
@@ -404,10 +539,29 @@ func check_ball_segment(prev_pos: Vector3, curr_pos: Vector3, ball_vel: Vector3)
 
 
 func _start_chain_explosion(start_c: int, start_r: int, hit_pt: Vector3, ball_vel: Vector3) -> Dictionary:
-	var color_idx: int = _grid_colors[start_r * cols + start_c]
-	var cluster: Array = find_connected_cluster(_grid_colors, cols, rows, start_c, start_r)
+	var start_idx: int = start_r * cols + start_c
+	var color_idx: int = _grid_colors[start_idx]
+	var cluster: Array = find_connected_cluster(_grid_colors, _grid_powerups, cols, rows, start_c, start_r)
 	var cluster_size: int = cluster.size()
-	var total_pts: int = compute_chain_points(cluster_size)
+
+	var bomb_count: int = 0
+	var rainbow_count: int = 0
+	var gold_count: int = 0
+	for entry in cluster:
+		var pu: int = int(entry["powerup"])
+		if pu == POWERUP_BOMB:
+			bomb_count += 1
+		elif pu == POWERUP_RAINBOW:
+			rainbow_count += 1
+		elif pu == POWERUP_GOLD:
+			gold_count += 1
+
+	var mult: int = 1
+	for _g in range(mini(gold_count, 3)):
+		mult *= 2
+
+	var base_pts: int = compute_chain_points(cluster_size) + bomb_count * 35
+	var total_pts: int = base_pts * mult
 
 	var max_wave: int = 0
 	var center_acc: Vector3 = Vector3.ZERO
@@ -418,14 +572,17 @@ func _start_chain_explosion(start_c: int, start_r: int, hit_pt: Vector3, ball_ve
 		var cc: int = int(item["col"])
 		var cr: int = int(item["row"])
 		var wave: int = int(item["wave"])
+		var c_col: int = int(item["color_idx"])
+		var c_pu: int = int(item["powerup"])
 		max_wave = maxi(max_wave, wave)
 		center_acc += _cell_to_world(cc, cr)
-		var step_pts: int = 10 + i * 5
+		var step_pts: int = (10 + i * 5) * mult
 		_pending_waves.append({
 			"time": float(wave) * WAVE_INTERVAL_SEC,
 			"col": cc,
 			"row": cr,
-			"color_idx": color_idx,
+			"color_idx": c_col,
+			"powerup": c_pu,
 			"step_pts": step_pts,
 			"is_last": (i == cluster_size - 1),
 		})
@@ -433,6 +590,9 @@ func _start_chain_explosion(start_c: int, start_r: int, hit_pt: Vector3, ball_ve
 	_last_cluster_size = cluster_size
 	_last_cluster_points = total_pts
 	_last_cluster_color_idx = color_idx
+	_last_cluster_mult = mult
+	_last_cluster_bombs = bomb_count
+	_last_cluster_rainbows = rainbow_count
 	_last_cluster_center = (center_acc / float(maxi(1, cluster_size))) + Vector3(0.0, 1.5, 0.0)
 	_wave_clock = 0.0
 	_post_blast_timer = POST_BLAST_PAUSE_SEC
@@ -454,12 +614,28 @@ func _start_chain_explosion(start_c: int, start_r: int, hit_pt: Vector3, ball_ve
 		"cluster_size": cluster_size,
 		"max_wave": max_wave,
 		"points": total_pts,
+		"multiplier": mult,
+		"bombs_hit": bomb_count,
+		"rainbows_hit": rainbow_count,
 		"cluster_center": _last_cluster_center,
 	}
 
 
 func _process(delta: float) -> void:
 	var dt: float = minf(delta, 0.05)
+	_anim_time += dt
+
+	# Animate iridescent Rainbow Wild cars & blinking Bomb Car beacons live!
+	if _rainbow_paint_mat != null:
+		var hue: float = fmod(_anim_time * 0.32, 1.0)
+		var r_col: Color = Color.from_hsv(hue, 0.85, 0.92)
+		_rainbow_paint_mat.set_shader_parameter("base_color", r_col)
+		if _rainbow_beacon_mat != null:
+			_rainbow_beacon_mat.albedo_color = r_col
+			_rainbow_beacon_mat.emission = r_col
+	if _bomb_beacon_mat != null:
+		var blink: float = 0.5 + 0.5 * sin(_anim_time * 9.5)
+		_bomb_beacon_mat.emission_energy_multiplier = lerpf(1.2, 5.2, blink)
 
 	# Always animate active debris, fireballs, smoke, and floating score popups
 	_update_fx_particles(dt)
@@ -512,7 +688,7 @@ func _process_pending_waves(now_t: float) -> void:
 	for entry in _pending_waves:
 		var ev: Dictionary = entry
 		if float(ev["time"]) <= now_t + 0.0001:
-			_detonate_cell(int(ev["col"]), int(ev["row"]), int(ev["color_idx"]), int(ev["step_pts"]), bool(ev["is_last"]))
+			_detonate_cell(int(ev["col"]), int(ev["row"]), int(ev["color_idx"]), int(ev["powerup"]), int(ev["step_pts"]), bool(ev["is_last"]))
 			exploded_any = true
 		else:
 			remaining.append(ev)
@@ -521,7 +697,7 @@ func _process_pending_waves(now_t: float) -> void:
 		emit_signal("grid_changed")
 
 
-func _detonate_cell(col: int, row: int, color_idx: int, step_pts: int, is_last: bool) -> void:
+func _detonate_cell(col: int, row: int, color_idx: int, powerup_id: int, step_pts: int, is_last: bool) -> void:
 	var idx: int = row * cols + col
 	var pos: Vector3 = _cell_to_world(col, row)
 
@@ -530,24 +706,28 @@ func _detonate_cell(col: int, row: int, color_idx: int, step_pts: int, is_last: 
 		(node as Node3D).queue_free()
 	_grid_nodes[idx] = null
 	_grid_colors[idx] = -1
+	_grid_powerups[idx] = POWERUP_NONE
 
-	var car_col: Color = CAR_PALETTE[color_idx]
+	var car_col: Color = CAR_PALETTE[color_idx % CAR_PALETTE.size()]
+	var is_bomb: bool = (powerup_id == POWERUP_BOMB)
+	var is_rainbow: bool = (powerup_id == POWERUP_RAINBOW)
+	var is_gold: bool = (powerup_id == POWERUP_GOLD)
 
-	# 1. Expanding fireball sphere
+	# 1. Expanding fireball sphere (extra-huge blast for Bomb cars!)
 	var fire_inst := MeshInstance3D.new()
 	fire_inst.mesh = _fire_sphere_mesh
 	fire_inst.material_override = _fire_mat
-	fire_inst.position = pos + Vector3(0.0, 1.1, 0.0)
+	fire_inst.position = pos + Vector3(0.0, 1.2, 0.0)
 	fire_inst.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	_fx_root.add_child(fire_inst)
 	_fx_particles.append({
 		"node": fire_inst,
-		"vel": Vector3(0.0, 2.2, 0.0),
+		"vel": Vector3(0.0, 2.6 if is_bomb else 2.2, 0.0),
 		"rot_vel": Vector3.ZERO,
 		"age": 0.0,
-		"life": 0.36,
+		"life": 0.62 if is_bomb else 0.44,
 		"kind": "fireball",
-		"base_scale": 2.4,
+		"base_scale": 4.4 if is_bomb else 2.5,
 	})
 
 	# 2. Rising smoke puff
@@ -559,12 +739,12 @@ func _detonate_cell(col: int, row: int, color_idx: int, step_pts: int, is_last: 
 	_fx_root.add_child(smoke_inst)
 	_fx_particles.append({
 		"node": smoke_inst,
-		"vel": Vector3(_rng.randf_range(-1.0, 1.0), _rng.randf_range(3.8, 5.8), _rng.randf_range(-1.0, 1.0)),
+		"vel": Vector3(_rng.randf_range(-1.0, 1.0), _rng.randf_range(3.8, 6.2), _rng.randf_range(-1.0, 1.0)),
 		"rot_vel": Vector3.ZERO,
 		"age": 0.0,
-		"life": 0.95,
+		"life": 1.35 if is_bomb else 1.05,
 		"kind": "smoke",
-		"base_scale": 1.9,
+		"base_scale": 2.9 if is_bomb else 2.0,
 	})
 
 	# 3. Ground blast shockwave ring
@@ -579,77 +759,99 @@ func _detonate_cell(col: int, row: int, color_idx: int, step_pts: int, is_last: 
 		"vel": Vector3.ZERO,
 		"rot_vel": Vector3.ZERO,
 		"age": 0.0,
-		"life": 0.34,
+		"life": 0.60 if is_bomb else 0.40,
 		"kind": "ring",
-		"base_scale": 3.0,
+		"base_scale": 7.8 if is_bomb else 3.2,
 	})
 
 	# 4. Flying car debris (painted hood/roof shards + bouncing tires)
-	var debris_count: int = 5 if _last_cluster_size <= 10 else 3
+	var debris_mat: Material = _paint_mats[color_idx % _paint_mats.size()]
+	if is_bomb:
+		debris_mat = _bomb_paint_mat
+	elif is_gold:
+		debris_mat = _gold_paint_mat
+	elif is_rainbow:
+		debris_mat = _rainbow_paint_mat
+
+	var debris_count: int = 8 if is_bomb else (5 if _last_cluster_size <= 12 else 3)
 	for d in range(debris_count):
 		var deb := MeshInstance3D.new()
 		var is_wheel: bool = (d == 0)
 		deb.mesh = _wheel_debris_mesh if is_wheel else _debris_mesh
-		deb.material_override = _tire_mat if is_wheel else _paint_mats[color_idx]
+		deb.material_override = _tire_mat if is_wheel else debris_mat
 		deb.position = pos + Vector3(_rng.randf_range(-0.8, 0.8), _rng.randf_range(0.5, 1.4), _rng.randf_range(-1.2, 1.2))
 		deb.rotation = Vector3(_rng.randf() * TAU, _rng.randf() * TAU, _rng.randf() * TAU)
 		deb.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		_fx_root.add_child(deb)
 		var ang: float = _rng.randf() * TAU
-		var spd: float = _rng.randf_range(3.5, 9.5)
+		var spd: float = _rng.randf_range(4.5, 12.5) if is_bomb else _rng.randf_range(3.5, 9.5)
 		_fx_particles.append({
 			"node": deb,
-			"vel": Vector3(cos(ang) * spd, _rng.randf_range(7.0, 14.5), sin(ang) * spd),
+			"vel": Vector3(cos(ang) * spd, _rng.randf_range(8.5, 17.0) if is_bomb else _rng.randf_range(7.0, 14.5), sin(ang) * spd),
 			"rot_vel": Vector3(_rng.randf_range(-9.0, 9.0), _rng.randf_range(-9.0, 9.0), _rng.randf_range(-9.0, 9.0)),
 			"age": 0.0,
-			"life": 1.35,
+			"life": 1.65,
 			"kind": "debris",
 			"base_scale": 1.0,
 		})
 
-	# 5. Floating 3D per-car score popup
+	# 5. Floating 3D per-car / power-up callout popup
 	var pop := Label3D.new()
-	pop.text = "+%d" % step_pts
-	pop.font_size = 64
-	pop.pixel_size = 0.032
-	pop.modulate = car_col.lightened(0.45)
+	if is_bomb:
+		pop.text = "BOMB 3x3! +%d" % (step_pts + 35)
+		pop.modulate = Color(1.0, 0.42, 0.16)
+		pop.font_size = 76
+	elif is_rainbow:
+		pop.text = "WILD CHAIN! +%d" % step_pts
+		pop.modulate = Color(0.45, 0.98, 1.0)
+		pop.font_size = 76
+	elif is_gold:
+		pop.text = "2X GOLD! +%d" % step_pts
+		pop.modulate = Color(1.0, 0.88, 0.24)
+		pop.font_size = 78
+	else:
+		pop.text = "+%d" % step_pts
+		pop.modulate = car_col.lightened(0.48)
+		pop.font_size = 64
+	pop.pixel_size = 0.034
 	pop.outline_modulate = Color(0.04, 0.04, 0.06)
-	pop.outline_size = 12
+	pop.outline_size = 13
 	pop.billboard = BaseMaterial3D.BILLBOARD_ENABLED
-	pop.position = pos + Vector3(0.0, 2.6, 0.0)
+	pop.position = pos + Vector3(0.0, 2.7, 0.0)
 	_fx_root.add_child(pop)
 	_fx_particles.append({
 		"node": pop,
-		"vel": Vector3(0.0, 3.6, 0.0),
+		"vel": Vector3(0.0, 3.2, 0.0),
 		"rot_vel": Vector3.ZERO,
 		"age": 0.0,
-		"life": 1.05,
+		"life": 1.35 if powerup_id != POWERUP_NONE else 1.15,
 		"kind": "popup",
 		"base_scale": 1.0,
 	})
 
-	# 6. Big chain banner when final car in cluster detonates
-	if is_last and _last_cluster_size >= 2:
+	# 6. Big chain summary banner when final car in cluster detonates
+	if is_last and (_last_cluster_size >= 2 or _last_cluster_mult > 1 or _last_cluster_bombs > 0):
+		var mult_tag: String = ("  (%dX GOLD!)" % _last_cluster_mult) if _last_cluster_mult > 1 else ""
 		var banner := Label3D.new()
-		banner.text = "%dx %s CHAIN!  +%d PTS" % [
+		banner.text = "%dx CHAIN!%s  +%d PTS" % [
 			_last_cluster_size,
-			COLOR_NAMES[_last_cluster_color_idx].to_upper(),
+			mult_tag,
 			_last_cluster_points,
 		]
-		banner.font_size = 84
-		banner.pixel_size = 0.044
+		banner.font_size = 86
+		banner.pixel_size = 0.045
 		banner.modulate = Color(1.0, 0.94, 0.35)
 		banner.outline_modulate = Color(0.04, 0.04, 0.06)
 		banner.outline_size = 16
 		banner.billboard = BaseMaterial3D.BILLBOARD_ENABLED
-		banner.position = _last_cluster_center + Vector3(0.0, 4.2, 0.0)
+		banner.position = _last_cluster_center + Vector3(0.0, 4.4, 0.0)
 		_fx_root.add_child(banner)
 		_fx_particles.append({
 			"node": banner,
-			"vel": Vector3(0.0, 2.2, 0.0),
+			"vel": Vector3(0.0, 1.8, 0.0),
 			"rot_vel": Vector3.ZERO,
 			"age": 0.0,
-			"life": 1.9,
+			"life": 2.3,
 			"kind": "popup",
 			"base_scale": 1.0,
 		})
@@ -657,7 +859,7 @@ func _detonate_cell(col: int, row: int, color_idx: int, step_pts: int, is_last: 
 
 func _begin_column_refill() -> void:
 	## Compact every column forward toward row 0 (+Z) to close exploded gaps,
-	## and drive fresh randomly colored cars out through the open back garage door
+	## and drive fresh randomly colored (and power-up!) cars out through the open GARAGE door
 	## to refill all vacated back rows/slots!
 	_moving_cars.clear()
 
@@ -666,18 +868,21 @@ func _begin_column_refill() -> void:
 		for r in range(rows):
 			var src_idx: int = r * cols + c
 			var col_id: int = _grid_colors[src_idx]
+			var pu_id: int = _grid_powerups[src_idx]
 			var node = _grid_nodes[src_idx]
 			if col_id >= 0 and node != null:
 				if write_r != r:
 					var dst_idx: int = write_r * cols + c
 					_grid_colors[dst_idx] = col_id
+					_grid_powerups[dst_idx] = pu_id
 					_grid_nodes[dst_idx] = node
 					_grid_colors[src_idx] = -1
+					_grid_powerups[src_idx] = POWERUP_NONE
 					_grid_nodes[src_idx] = null
 					var start_p: Vector3 = (node as Node3D).position
 					var end_p: Vector3 = _cell_to_world(c, write_r)
 					var dist_m: float = start_p.distance_to(end_p)
-					var dur: float = clampf(0.38 + dist_m * 0.025, 0.42, 1.25)
+					var dur: float = clampf(0.42 + dist_m * 0.025, 0.45, 1.30)
 					_moving_cars.append({
 						"node": node,
 						"start_pos": start_p,
@@ -687,20 +892,22 @@ func _begin_column_refill() -> void:
 					})
 				write_r += 1
 
-		# Fill vacated back slots [write_r .. rows - 1] with fresh cars emerging from the garage!
+		# Fill vacated back slots [write_r .. rows - 1] with fresh cars emerging from the GARAGE!
 		var spawned_in_col: int = 0
 		for new_r in range(write_r, rows):
 			var dst_idx: int = new_r * cols + c
 			var new_color: int = _rng.randi_range(0, CAR_PALETTE.size() - 1)
+			var new_pu: int = _roll_powerup()
 			var end_p: Vector3 = _cell_to_world(c, new_r)
 			var start_z: float = garage_z - 3.6 - float(spawned_in_col) * cell_z
 			var start_p: Vector3 = Vector3(end_p.x, lot_ground_y, start_z)
-			var new_car := _spawn_car_mesh(new_color, start_p)
+			var new_car := _spawn_car_mesh(new_color, new_pu, start_p)
 			_grid_colors[dst_idx] = new_color
+			_grid_powerups[dst_idx] = new_pu
 			_grid_nodes[dst_idx] = new_car
 
 			var dist_m: float = start_p.distance_to(end_p)
-			var dur: float = clampf(0.55 + dist_m * 0.024, 0.58, 1.45)
+			var dur: float = clampf(0.58 + dist_m * 0.024, 0.60, 1.48)
 			_moving_cars.append({
 				"node": new_car,
 				"start_pos": start_p,
@@ -798,28 +1005,70 @@ func _cell_to_world(col: int, row: int) -> Vector3:
 	return Vector3(wx, lot_ground_y, wz)
 
 
-func _spawn_car_mesh(color_idx: int, pos: Vector3) -> MeshInstance3D:
-	var inst := MeshInstance3D.new()
-	inst.mesh = _car_mesh
-	inst.set_surface_override_material(0, _paint_mats[color_idx % _paint_mats.size()])
-	inst.set_surface_override_material(1, _glass_mat)
-	inst.set_surface_override_material(2, _tire_mat)
-	inst.set_surface_override_material(3, _lights_mat)
-	inst.position = pos
-	_cars_root.add_child(inst)
-	return inst
+func _spawn_car_mesh(color_idx: int, powerup_id: int, pos: Vector3) -> Node3D:
+	var root := Node3D.new()
+	root.position = pos
+
+	var body := MeshInstance3D.new()
+	body.mesh = _car_mesh
+	var paint_mat: Material = _paint_mats[color_idx % _paint_mats.size()]
+	if powerup_id == POWERUP_BOMB:
+		paint_mat = _bomb_paint_mat
+	elif powerup_id == POWERUP_RAINBOW:
+		paint_mat = _rainbow_paint_mat
+	elif powerup_id == POWERUP_GOLD:
+		paint_mat = _gold_paint_mat
+	body.set_surface_override_material(0, paint_mat)
+	body.set_surface_override_material(1, _glass_mat)
+	body.set_surface_override_material(2, _tire_mat)
+	body.set_surface_override_material(3, _lights_mat)
+	root.add_child(body)
+
+	if powerup_id != POWERUP_NONE:
+		var beacon := MeshInstance3D.new()
+		beacon.mesh = _beacon_pod_mesh
+		beacon.position = Vector3(0.0, 1.72, -0.20)
+		beacon.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		if powerup_id == POWERUP_BOMB:
+			beacon.material_override = _bomb_beacon_mat
+		elif powerup_id == POWERUP_RAINBOW:
+			beacon.material_override = _rainbow_beacon_mat
+		else:
+			beacon.material_override = _gold_beacon_mat
+		root.add_child(beacon)
+
+		var badge := Label3D.new()
+		if powerup_id == POWERUP_BOMB:
+			badge.text = "BOMB 3x3"
+			badge.modulate = Color(1.0, 0.42, 0.16)
+		elif powerup_id == POWERUP_RAINBOW:
+			badge.text = "WILD"
+			badge.modulate = Color(0.45, 0.98, 1.0)
+		else:
+			badge.text = "2X GOLD"
+			badge.modulate = Color(1.0, 0.90, 0.28)
+		badge.font_size = 58
+		badge.pixel_size = 0.030
+		badge.outline_modulate = Color(0.04, 0.04, 0.06)
+		badge.outline_size = 13
+		badge.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+		badge.position = Vector3(0.0, 2.55, 0.0)
+		root.add_child(badge)
+
+	_cars_root.add_child(root)
+	return root
 
 
 func _build_parking_lot_surface() -> void:
-	var lot_w: float = float(cols) * cell_x + 6.0
-	var lot_d: float = float(rows) * cell_z + 10.0
-	var lot_mid_z: float = front_row_z - float(rows - 1) * cell_z * 0.5 - 1.5
+	var lot_w: float = float(cols) * cell_x + 7.2
+	var lot_d: float = float(rows) * cell_z + 11.0
+	var lot_mid_z: float = front_row_z - float(rows - 1) * cell_z * 0.5 - 1.8
 
 	# Dark asphalt parking lot deck
 	var asphalt := BoxMesh.new()
 	asphalt.size = Vector3(lot_w, 0.14, lot_d)
 	var asphalt_mat := StandardMaterial3D.new()
-	asphalt_mat.albedo_color = Color(0.14, 0.15, 0.17)
+	asphalt_mat.albedo_color = Color(0.13, 0.14, 0.16)
 	asphalt_mat.roughness = 0.88
 	var asphalt_inst := MeshInstance3D.new()
 	asphalt_inst.mesh = asphalt
@@ -828,24 +1077,37 @@ func _build_parking_lot_surface() -> void:
 	asphalt_inst.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	_static_root.add_child(asphalt_inst)
 
+	# Concrete garage apron strip directly in front of the bay door
+	var apron_mesh := BoxMesh.new()
+	apron_mesh.size = Vector3(lot_w + 5.0, 0.15, 4.6)
+	var apron_mat := StandardMaterial3D.new()
+	apron_mat.albedo_color = Color(0.36, 0.38, 0.40)
+	apron_mat.roughness = 0.80
+	var apron_inst := MeshInstance3D.new()
+	apron_inst.mesh = apron_mesh
+	apron_inst.material_override = apron_mat
+	apron_inst.position = Vector3(lot_center_x, lot_ground_y - 0.03, garage_z + 1.4)
+	apron_inst.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_static_root.add_child(apron_inst)
+
 	# Concrete perimeter curbs on left, right, and front edges
 	var curb_mat := StandardMaterial3D.new()
-	curb_mat.albedo_color = Color(0.68, 0.70, 0.72)
+	curb_mat.albedo_color = Color(0.66, 0.68, 0.70)
 	curb_mat.roughness = 0.78
 
 	var side_curb := BoxMesh.new()
-	side_curb.size = Vector3(0.65, 0.34, lot_d)
+	side_curb.size = Vector3(0.70, 0.34, lot_d)
 	for side: float in [-1.0, 1.0]:
 		var sc := MeshInstance3D.new()
 		sc.mesh = side_curb
 		sc.material_override = curb_mat
-		sc.position = Vector3(lot_center_x + side * (lot_w * 0.5 + 0.32), lot_ground_y + 0.14, lot_mid_z)
+		sc.position = Vector3(lot_center_x + side * (lot_w * 0.5 + 0.35), lot_ground_y + 0.14, lot_mid_z)
 		_static_root.add_child(sc)
 
-	# Painted white lane dividers between car columns + yellow garage caution line
+	# Painted white lane dividers between car columns + rows
 	var line_mat := StandardMaterial3D.new()
 	line_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	line_mat.albedo_color = Color(0.92, 0.94, 0.96, 0.72)
+	line_mat.albedo_color = Color(0.92, 0.94, 0.96, 0.74)
 	line_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 
 	var im := ImmediateMesh.new()
@@ -870,22 +1132,23 @@ func _build_parking_lot_surface() -> void:
 	lines_inst.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	_static_root.add_child(lines_inst)
 
-	# Yellow caution stripe right in front of the garage bay
+	# Yellow safety caution stripe in front of the garage roll-up door
 	var caution_mesh := BoxMesh.new()
-	caution_mesh.size = Vector3(lot_w - 2.0, 0.04, 0.55)
+	caution_mesh.size = Vector3(float(cols) * cell_x + 2.6, 0.04, 0.55)
 	var caution_mat := StandardMaterial3D.new()
-	caution_mat.albedo_color = Color(0.98, 0.80, 0.12)
-	caution_mat.roughness = 0.6
+	caution_mat.albedo_color = Color(0.96, 0.78, 0.10)
+	caution_mat.roughness = 0.55
 	var caution_inst := MeshInstance3D.new()
 	caution_inst.mesh = caution_mesh
 	caution_inst.material_override = caution_mat
-	caution_inst.position = Vector3(lot_center_x, lot_ground_y + 0.04, garage_z + 1.1)
+	caution_inst.position = Vector3(lot_center_x, lot_ground_y + 0.055, garage_z + 1.35)
 	caution_inst.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	_static_root.add_child(caution_inst)
 
-	# Side yardage markers every 5 rows so players can pick the exact club for any cluster!
-	for r_mark: int in [0, 5, 10, 15, 19]:
-		if r_mark >= rows:
+	# Side yardage markers spaced evenly along the 15-row lot so players can pick the right club
+	var mark_rows: Array[int] = [0, 4, 8, 11, rows - 1]
+	for r_mark: int in mark_rows:
+		if r_mark < 0 or r_mark >= rows:
 			continue
 		var wz: float = front_row_z - float(r_mark) * cell_z
 		var yds: int = roundi(absf(wz) * 1.0936133)
@@ -898,90 +1161,381 @@ func _build_parking_lot_surface() -> void:
 			lbl.outline_modulate = Color(0.04, 0.06, 0.08)
 			lbl.outline_size = 10
 			lbl.billboard = BaseMaterial3D.BILLBOARD_ENABLED
-			lbl.position = Vector3(lot_center_x + side * (lot_half_width + 5.2), lot_ground_y + 2.2, wz)
+			lbl.position = Vector3(lot_center_x + side * (lot_half_width + 5.6), lot_ground_y + 2.2, wz)
 			_static_root.add_child(lbl)
 
 
 func _build_garage_building() -> void:
-	## Large industrial garage structure spanning the entire back of the 10-car lot,
-	## complete with dark interior bay, overhead lights, hazard lintel, 3D sign,
-	## flashing warning beacons, and an 8-slat animated roll-up garage door.
-	var door_w: float = float(cols) * cell_x + 1.8
-	var bldg_w: float = door_w + 7.2
-	var bldg_h: float = 11.0
-	var bldg_d: float = 15.0
+	## Architectural motorsport pit GARAGE spanning the back of the 8-wide car lot:
+	## - Poured concrete foundation plinth + PBR corrugated charcoal steel upper facade
+	## - Dark structural steel I-beam columns, cantilevered canopy overhang & recessed soffit LEDs
+	## - Left & right pit-office wings with tinted mullioned windows and side steel service door
+	## - Rooftop parapet coping, HVAC ventilation units, and clean illuminated "GARAGE" sign gantry
+	## - Protective yellow steel bollards, vertical door guide tracks, bay lane numbers (1..8)
+	## - 10-slat ribbed brushed-aluminum roll-up door + lit high-bay epoxy interior
+	var door_w: float = float(cols) * cell_x + 2.4
+	var wing_w: float = 5.8
+	var bldg_w: float = door_w + wing_w * 2.0
+	var bldg_h: float = 11.8
+	var bldg_d: float = 16.5
 	var door_h: float = DOOR_OPEN_HEIGHT
+	var plinth_h: float = 2.6
 	_door_lintel_y = lot_ground_y + door_h
 
-	var wall_mat := StandardMaterial3D.new()
-	wall_mat.albedo_color = Color(0.32, 0.35, 0.39)
-	wall_mat.roughness = 0.72
-	wall_mat.metallic = 0.22
+	# Architectural PBR materials
+	var cladding_mat := ShaderMaterial.new()
+	cladding_mat.shader = PbrMetalPaintShader
+	cladding_mat.set_shader_parameter("base_color", Color(0.20, 0.23, 0.27))
+	cladding_mat.set_shader_parameter("metallic_val", 0.44)
+	cladding_mat.set_shader_parameter("roughness_val", 0.42)
+	cladding_mat.set_shader_parameter("clearcoat_val", 0.22)
+	cladding_mat.set_shader_parameter("panel_scale", 0.55)
+	cladding_mat.set_shader_parameter("weathering", 0.14)
+
+	var steel_mat := ShaderMaterial.new()
+	steel_mat.shader = PbrMetalPaintShader
+	steel_mat.set_shader_parameter("base_color", Color(0.10, 0.11, 0.14))
+	steel_mat.set_shader_parameter("metallic_val", 0.72)
+	steel_mat.set_shader_parameter("roughness_val", 0.34)
+	steel_mat.set_shader_parameter("clearcoat_val", 0.30)
+	steel_mat.set_shader_parameter("panel_scale", 0.0)
+	steel_mat.set_shader_parameter("weathering", 0.08)
+
+	var red_accent_mat := ShaderMaterial.new()
+	red_accent_mat.shader = PbrMetalPaintShader
+	red_accent_mat.set_shader_parameter("base_color", Color(0.76, 0.11, 0.11))
+	red_accent_mat.set_shader_parameter("metallic_val", 0.46)
+	red_accent_mat.set_shader_parameter("roughness_val", 0.26)
+	red_accent_mat.set_shader_parameter("clearcoat_val", 0.78)
+	red_accent_mat.set_shader_parameter("panel_scale", 0.0)
+	red_accent_mat.set_shader_parameter("weathering", 0.0)
+
+	var concrete_mat := StandardMaterial3D.new()
+	concrete_mat.albedo_color = Color(0.54, 0.55, 0.54)
+	concrete_mat.roughness = 0.86
+	concrete_mat.metallic = 0.04
 
 	var dark_int_mat := StandardMaterial3D.new()
-	dark_int_mat.albedo_color = Color(0.05, 0.06, 0.08)
-	dark_int_mat.roughness = 0.95
+	dark_int_mat.albedo_color = Color(0.06, 0.07, 0.09)
+	dark_int_mat.roughness = 0.92
 
-	var trim_mat := StandardMaterial3D.new()
-	trim_mat.albedo_color = Color(0.95, 0.74, 0.12)
-	trim_mat.roughness = 0.45
+	var epoxy_floor_mat := StandardMaterial3D.new()
+	epoxy_floor_mat.albedo_color = Color(0.16, 0.18, 0.21)
+	epoxy_floor_mat.roughness = 0.42
+	epoxy_floor_mat.metallic = 0.15
 
-	var pillar_w: float = (bldg_w - door_w) * 0.5
+	var hazard_mat := StandardMaterial3D.new()
+	hazard_mat.albedo_color = Color(0.96, 0.76, 0.10)
+	hazard_mat.roughness = 0.40
+	hazard_mat.metallic = 0.18
 
-	# Left and right front facade pillars framing the giant garage opening
-	var pillar_mesh := BoxMesh.new()
-	pillar_mesh.size = Vector3(pillar_w, bldg_h, 1.4)
+	var window_mat := StandardMaterial3D.new()
+	window_mat.albedo_color = Color(0.07, 0.13, 0.19)
+	window_mat.metallic = 0.78
+	window_mat.roughness = 0.08
+	window_mat.clearcoat_enabled = true
+	window_mat.clearcoat = 1.0
+	window_mat.emission_enabled = true
+	window_mat.emission = Color(0.95, 0.82, 0.56)
+	window_mat.emission_energy_multiplier = 0.22
+
+	var aluminum_mat := StandardMaterial3D.new()
+	aluminum_mat.albedo_color = Color(0.76, 0.80, 0.84)
+	aluminum_mat.metallic = 0.75
+	aluminum_mat.roughness = 0.28
+
+	var soffit_led_mat := StandardMaterial3D.new()
+	soffit_led_mat.albedo_color = Color(1.0, 0.97, 0.88)
+	soffit_led_mat.emission_enabled = true
+	soffit_led_mat.emission = Color(1.0, 0.94, 0.78)
+	soffit_led_mat.emission_energy_multiplier = 3.2
+
+	# 1. Left & right front pit-office wings (concrete plinth base + charcoal ribbed steel upper)
+	var wing_plinth_mesh := BoxMesh.new()
+	wing_plinth_mesh.size = Vector3(wing_w, plinth_h, 1.55)
+	var wing_upper_h: float = bldg_h - plinth_h
+	var wing_upper_mesh := BoxMesh.new()
+	wing_upper_mesh.size = Vector3(wing_w, wing_upper_h, 1.45)
+	var sill_mesh := BoxMesh.new()
+	sill_mesh.size = Vector3(wing_w + 0.16, 0.22, 1.72)
+
 	for side: float in [-1.0, 1.0]:
-		var p_inst := MeshInstance3D.new()
-		p_inst.mesh = pillar_mesh
-		p_inst.material_override = wall_mat
-		p_inst.position = Vector3(
-			lot_center_x + side * (door_w * 0.5 + pillar_w * 0.5),
-			lot_ground_y + bldg_h * 0.5,
-			garage_z
-		)
-		_static_root.add_child(p_inst)
+		var wx: float = lot_center_x + side * (door_w * 0.5 + wing_w * 0.5)
+		var pl_inst := MeshInstance3D.new()
+		pl_inst.mesh = wing_plinth_mesh
+		pl_inst.material_override = concrete_mat
+		pl_inst.position = Vector3(wx, lot_ground_y + plinth_h * 0.5, garage_z)
+		_static_root.add_child(pl_inst)
 
-	# Upper front facade wall above the garage door (houses the rolled-up door!)
+		var sill_inst := MeshInstance3D.new()
+		sill_inst.mesh = sill_mesh
+		sill_inst.material_override = concrete_mat
+		sill_inst.position = Vector3(wx, lot_ground_y + plinth_h + 0.08, garage_z + 0.04)
+		_static_root.add_child(sill_inst)
+
+		var up_inst := MeshInstance3D.new()
+		up_inst.mesh = wing_upper_mesh
+		up_inst.material_override = cladding_mat
+		up_inst.position = Vector3(wx, lot_ground_y + plinth_h + wing_upper_h * 0.5, garage_z)
+		_static_root.add_child(up_inst)
+
+	# 2. Upper center facade above roll-up door + vertical architectural steel ribs
 	var upper_h: float = bldg_h - door_h
 	var upper_mesh := BoxMesh.new()
-	upper_mesh.size = Vector3(door_w + 0.4, upper_h, 1.5)
+	upper_mesh.size = Vector3(door_w + 0.4, upper_h, 1.50)
 	var upper_inst := MeshInstance3D.new()
 	upper_inst.mesh = upper_mesh
-	upper_inst.material_override = wall_mat
+	upper_inst.material_override = cladding_mat
 	upper_inst.position = Vector3(lot_center_x, lot_ground_y + door_h + upper_h * 0.5, garage_z)
 	_static_root.add_child(upper_inst)
 
-	# Yellow hazard header beam directly above the door opening
+	var rib_mesh := BoxMesh.new()
+	rib_mesh.size = Vector3(0.24, upper_h - 0.6, 0.22)
+	var rib_count: int = cols + 1
+	for i in range(rib_count):
+		var rx: float = lot_center_x - door_w * 0.5 + (float(i) / float(cols)) * door_w
+		var rib := MeshInstance3D.new()
+		rib.mesh = rib_mesh
+		rib.material_override = steel_mat
+		rib.position = Vector3(rx, lot_ground_y + door_h + upper_h * 0.5, garage_z + 0.80)
+		_static_root.add_child(rib)
+
+	# 3. Structural dark-steel I-beam columns framing the bay opening & building corners
+	var main_col_mesh := BoxMesh.new()
+	main_col_mesh.size = Vector3(0.72, bldg_h + 0.3, 1.95)
+	for side: float in [-1.0, 1.0]:
+		var inner_col := MeshInstance3D.new()
+		inner_col.mesh = main_col_mesh
+		inner_col.material_override = steel_mat
+		inner_col.position = Vector3(lot_center_x + side * (door_w * 0.5 + 0.34), lot_ground_y + bldg_h * 0.5, garage_z + 0.14)
+		_static_root.add_child(inner_col)
+
+		var outer_col := MeshInstance3D.new()
+		outer_col.mesh = main_col_mesh
+		outer_col.material_override = steel_mat
+		outer_col.position = Vector3(lot_center_x + side * (bldg_w * 0.5 - 0.25), lot_ground_y + bldg_h * 0.5, garage_z + 0.10)
+		_static_root.add_child(outer_col)
+
+	# 4. Motorsport-red architectural fascia band + brushed-aluminum trim strips across entire front
+	var accent_mesh := BoxMesh.new()
+	accent_mesh.size = Vector3(bldg_w + 0.5, 0.72, 1.78)
+	var accent_inst := MeshInstance3D.new()
+	accent_inst.mesh = accent_mesh
+	accent_inst.material_override = red_accent_mat
+	accent_inst.position = Vector3(lot_center_x, lot_ground_y + bldg_h - 1.15, garage_z + 0.14)
+	_static_root.add_child(accent_inst)
+
+	var trim_strip_mesh := BoxMesh.new()
+	trim_strip_mesh.size = Vector3(bldg_w + 0.6, 0.14, 1.84)
+	for ty_off: float in [-0.42, 0.42]:
+		var ts := MeshInstance3D.new()
+		ts.mesh = trim_strip_mesh
+		ts.material_override = aluminum_mat
+		ts.position = Vector3(lot_center_x, lot_ground_y + bldg_h - 1.15 + ty_off, garage_z + 0.16)
+		_static_root.add_child(ts)
+
+	# 5. Dark-steel header beam + cantilevered canopy overhang with diagonal tension rods & LED soffit lights
 	var header_mesh := BoxMesh.new()
-	header_mesh.size = Vector3(door_w + 1.2, 0.65, 1.85)
+	header_mesh.size = Vector3(door_w + 1.4, 0.85, 2.0)
 	var header_inst := MeshInstance3D.new()
 	header_inst.mesh = header_mesh
-	header_inst.material_override = trim_mat
-	header_inst.position = Vector3(lot_center_x, lot_ground_y + door_h + 0.32, garage_z + 0.08)
+	header_inst.material_override = steel_mat
+	header_inst.position = Vector3(lot_center_x, lot_ground_y + door_h + 0.42, garage_z + 0.18)
 	_static_root.add_child(header_inst)
 
-	# Garage side walls, roof, and dark back wall (hollow interior so cars emerge from inside!)
-	var side_wall := BoxMesh.new()
-	side_wall.size = Vector3(1.2, bldg_h, bldg_d)
+	var canopy_d: float = 3.4
+	var canopy_mesh := BoxMesh.new()
+	canopy_mesh.size = Vector3(door_w + 2.4, 0.38, canopy_d)
+	var canopy_inst := MeshInstance3D.new()
+	canopy_inst.mesh = canopy_mesh
+	canopy_inst.material_override = steel_mat
+	canopy_inst.position = Vector3(lot_center_x, lot_ground_y + door_h + 0.72, garage_z + 0.75 + canopy_d * 0.5)
+	_static_root.add_child(canopy_inst)
+
+	var canopy_lip_mesh := BoxMesh.new()
+	canopy_lip_mesh.size = Vector3(door_w + 2.46, 0.14, 0.16)
+	var canopy_lip := MeshInstance3D.new()
+	canopy_lip.mesh = canopy_lip_mesh
+	canopy_lip.material_override = red_accent_mat
+	canopy_lip.position = Vector3(lot_center_x, lot_ground_y + door_h + 0.76, garage_z + 0.75 + canopy_d + 0.04)
+	_static_root.add_child(canopy_lip)
+
+	# Diagonal steel tension rods supporting the cantilevered canopy
+	var rod_mesh := CylinderMesh.new()
+	rod_mesh.top_radius = 0.065
+	rod_mesh.bottom_radius = 0.065
+	rod_mesh.height = 3.6
+	for r_idx in range(-2, 3):
+		var rod := MeshInstance3D.new()
+		rod.mesh = rod_mesh
+		rod.material_override = aluminum_mat
+		rod.position = Vector3(lot_center_x + float(r_idx) * (door_w * 0.22), lot_ground_y + door_h + 2.0, garage_z + 2.15)
+		rod.rotation.x = deg_to_rad(-44.0)
+		_static_root.add_child(rod)
+
+	# 7 Recessed warm-white LED soffit downlights underneath the canopy
+	var soffit_mesh := BoxMesh.new()
+	soffit_mesh.size = Vector3(1.65, 0.08, 0.42)
+	for s_idx in range(-3, 4):
+		var led := MeshInstance3D.new()
+		led.mesh = soffit_mesh
+		led.material_override = soffit_led_mat
+		led.position = Vector3(lot_center_x + float(s_idx) * (door_w / 7.0), lot_ground_y + door_h + 0.51, garage_z + 2.45)
+		led.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		_static_root.add_child(led)
+
+	# 6. Bay Lane Numbers (1..cols) cleanly mounted on the steel header directly over each car lane
+	for c in range(cols):
+		var lane_x: float = lot_center_x - lot_half_width + (float(c) + 0.5) * cell_x
+		var lane_lbl := Label3D.new()
+		lane_lbl.text = "%d" % (c + 1)
+		lane_lbl.font_size = 56
+		lane_lbl.pixel_size = 0.020
+		lane_lbl.modulate = Color(0.96, 0.96, 0.94)
+		lane_lbl.outline_modulate = Color(0.05, 0.06, 0.08)
+		lane_lbl.outline_size = 10
+		lane_lbl.position = Vector3(lane_x, lot_ground_y + door_h + 0.42, garage_z + 1.24)
+		_static_root.add_child(lane_lbl)
+
+	# 7. Left & right pit-office architectural windows + right-side steel service door
+	var win_frame_mesh := BoxMesh.new()
+	win_frame_mesh.size = Vector3(3.6, 2.3, 0.24)
+	var win_glass_mesh := BoxMesh.new()
+	win_glass_mesh.size = Vector3(3.32, 2.02, 0.28)
+	var mullion_v_mesh := BoxMesh.new()
+	mullion_v_mesh.size = Vector3(0.10, 2.1, 0.32)
+	var mullion_h_mesh := BoxMesh.new()
+	mullion_h_mesh.size = Vector3(3.4, 0.10, 0.32)
+
 	for side: float in [-1.0, 1.0]:
-		var sw := MeshInstance3D.new()
-		sw.mesh = side_wall
-		sw.material_override = wall_mat
-		sw.position = Vector3(
-			lot_center_x + side * (bldg_w * 0.5 - 0.6),
-			lot_ground_y + bldg_h * 0.5,
-			garage_z - bldg_d * 0.5
-		)
-		_static_root.add_child(sw)
+		var wx: float = lot_center_x + side * (door_w * 0.5 + wing_w * 0.52)
+		var wy: float = lot_ground_y + 4.45
+		var wz: float = garage_z + 0.74
+		var wf := MeshInstance3D.new()
+		wf.mesh = win_frame_mesh
+		wf.material_override = aluminum_mat
+		wf.position = Vector3(wx, wy, wz)
+		_static_root.add_child(wf)
+
+		var wg := MeshInstance3D.new()
+		wg.mesh = win_glass_mesh
+		wg.material_override = window_mat
+		wg.position = Vector3(wx, wy, wz + 0.02)
+		_static_root.add_child(wg)
+
+		var mv := MeshInstance3D.new()
+		mv.mesh = mullion_v_mesh
+		mv.material_override = aluminum_mat
+		mv.position = Vector3(wx, wy, wz + 0.04)
+		_static_root.add_child(mv)
+
+		var mh := MeshInstance3D.new()
+		mh.mesh = mullion_h_mesh
+		mh.material_override = aluminum_mat
+		mh.position = Vector3(wx, wy, wz + 0.04)
+		_static_root.add_child(mh)
+
+	# Right wing ground-level steel personnel door + small sconce light
+	var pdoor_x: float = lot_center_x + (door_w * 0.5 + wing_w * 0.52)
+	var pdoor_frame := MeshInstance3D.new()
+	var pdoor_frame_mesh := BoxMesh.new()
+	pdoor_frame_mesh.size = Vector3(1.55, 2.48, 0.24)
+	pdoor_frame.mesh = pdoor_frame_mesh
+	pdoor_frame.material_override = steel_mat
+	pdoor_frame.position = Vector3(pdoor_x, lot_ground_y + 1.24, garage_z + 0.78)
+	_static_root.add_child(pdoor_frame)
+
+	var pdoor_leaf := MeshInstance3D.new()
+	var pdoor_leaf_mesh := BoxMesh.new()
+	pdoor_leaf_mesh.size = Vector3(1.32, 2.34, 0.28)
+	pdoor_leaf.mesh = pdoor_leaf_mesh
+	pdoor_leaf.material_override = cladding_mat
+	pdoor_leaf.position = Vector3(pdoor_x, lot_ground_y + 1.18, garage_z + 0.80)
+	_static_root.add_child(pdoor_leaf)
+
+	var sconce := MeshInstance3D.new()
+	var sconce_mesh := BoxMesh.new()
+	sconce_mesh.size = Vector3(0.45, 0.22, 0.26)
+	sconce.mesh = sconce_mesh
+	sconce.material_override = soffit_led_mat
+	sconce.position = Vector3(pdoor_x, lot_ground_y + 2.74, garage_z + 0.86)
+	_static_root.add_child(sconce)
+
+	# 8. Protective yellow steel safety bollards + vertical steel door guide tracks
+	var bollard_mesh := CylinderMesh.new()
+	bollard_mesh.top_radius = 0.20
+	bollard_mesh.bottom_radius = 0.22
+	bollard_mesh.height = 1.45
+	var track_mesh := BoxMesh.new()
+	track_mesh.size = Vector3(0.28, door_h + 0.2, 0.42)
+	for side: float in [-1.0, 1.0]:
+		var bol := MeshInstance3D.new()
+		bol.mesh = bollard_mesh
+		bol.material_override = hazard_mat
+		bol.position = Vector3(lot_center_x + side * (door_w * 0.5 + 0.72), lot_ground_y + 0.72, garage_z + 1.32)
+		_static_root.add_child(bol)
+
+		var trk := MeshInstance3D.new()
+		trk.mesh = track_mesh
+		trk.material_override = steel_mat
+		trk.position = Vector3(lot_center_x + side * (door_w * 0.5 + 0.08), lot_ground_y + door_h * 0.5, garage_z + 0.14)
+		_static_root.add_child(trk)
+
+	# 9. Hollow Garage Shell (side walls with concrete plinth, roof deck, parapet coping, dark back wall)
+	var side_plinth := BoxMesh.new()
+	side_plinth.size = Vector3(1.25, plinth_h, bldg_d)
+	var side_upper := BoxMesh.new()
+	side_upper.size = Vector3(1.20, wing_upper_h, bldg_d)
+	for side: float in [-1.0, 1.0]:
+		var sx: float = lot_center_x + side * (bldg_w * 0.5 - 0.6)
+		var sp := MeshInstance3D.new()
+		sp.mesh = side_plinth
+		sp.material_override = concrete_mat
+		sp.position = Vector3(sx, lot_ground_y + plinth_h * 0.5, garage_z - bldg_d * 0.5)
+		_static_root.add_child(sp)
+
+		var su := MeshInstance3D.new()
+		su.mesh = side_upper
+		su.material_override = cladding_mat
+		su.position = Vector3(sx, lot_ground_y + plinth_h + wing_upper_h * 0.5, garage_z - bldg_d * 0.5)
+		_static_root.add_child(su)
 
 	var roof_mesh := BoxMesh.new()
-	roof_mesh.size = Vector3(bldg_w + 1.2, 0.8, bldg_d + 1.2)
+	roof_mesh.size = Vector3(bldg_w + 0.6, 0.70, bldg_d + 0.8)
 	var roof_inst := MeshInstance3D.new()
 	roof_inst.mesh = roof_mesh
-	roof_inst.material_override = wall_mat
-	roof_inst.position = Vector3(lot_center_x, lot_ground_y + bldg_h + 0.4, garage_z - bldg_d * 0.5)
+	roof_inst.material_override = steel_mat
+	roof_inst.position = Vector3(lot_center_x, lot_ground_y + bldg_h + 0.35, garage_z - bldg_d * 0.5)
 	_static_root.add_child(roof_inst)
+
+	# Raised front & side roof parapet coping
+	var front_parapet := MeshInstance3D.new()
+	var fp_mesh := BoxMesh.new()
+	fp_mesh.size = Vector3(bldg_w + 1.0, 0.65, 0.55)
+	front_parapet.mesh = fp_mesh
+	front_parapet.material_override = steel_mat
+	front_parapet.position = Vector3(lot_center_x, lot_ground_y + bldg_h + 0.92, garage_z + 0.55)
+	_static_root.add_child(front_parapet)
+
+	# Rooftop HVAC ventilation units for architectural silhouette
+	var hvac_mesh := BoxMesh.new()
+	hvac_mesh.size = Vector3(4.2, 1.8, 3.2)
+	var hvac_vent_mesh := BoxMesh.new()
+	hvac_vent_mesh.size = Vector3(3.4, 1.1, 0.16)
+	for side: float in [-1.0, 1.0]:
+		var hx: float = lot_center_x + side * (door_w * 0.34)
+		var hz: float = garage_z - 5.2
+		var hvac := MeshInstance3D.new()
+		hvac.mesh = hvac_mesh
+		hvac.material_override = concrete_mat
+		hvac.position = Vector3(hx, lot_ground_y + bldg_h + 1.55, hz)
+		_static_root.add_child(hvac)
+
+		var hv := MeshInstance3D.new()
+		hv.mesh = hvac_vent_mesh
+		hv.material_override = steel_mat
+		hv.position = Vector3(hx, lot_ground_y + bldg_h + 1.55, hz + 1.60)
+		_static_root.add_child(hv)
 
 	var back_wall := BoxMesh.new()
 	back_wall.size = Vector3(bldg_w, bldg_h, 1.0)
@@ -991,45 +1545,87 @@ func _build_garage_building() -> void:
 	back_inst.position = Vector3(lot_center_x, lot_ground_y + bldg_h * 0.5, garage_z - bldg_d)
 	_static_root.add_child(back_inst)
 
-	# Dark garage interior floor + glowing overhead bay lamps
+	# 10. Lit High-Bay Interior Floor, Ceiling Steel Trusses, and Overhead Shop Lamps
 	var bay_floor := BoxMesh.new()
-	bay_floor.size = Vector3(door_w + 2.0, 0.14, bldg_d)
+	bay_floor.size = Vector3(door_w + 2.4, 0.14, bldg_d)
 	var bf_inst := MeshInstance3D.new()
 	bf_inst.mesh = bay_floor
-	bf_inst.material_override = dark_int_mat
+	bf_inst.material_override = epoxy_floor_mat
 	bf_inst.position = Vector3(lot_center_x, lot_ground_y - 0.04, garage_z - bldg_d * 0.5)
 	_static_root.add_child(bf_inst)
 
-	var lamp_mat := StandardMaterial3D.new()
-	lamp_mat.albedo_color = Color(1.0, 0.96, 0.85)
-	lamp_mat.emission_enabled = true
-	lamp_mat.emission = Color(1.0, 0.92, 0.72)
-	lamp_mat.emission_energy_multiplier = 2.6
+	var truss_mesh := BoxMesh.new()
+	truss_mesh.size = Vector3(door_w + 1.0, 0.45, 0.38)
+	for tz_off: float in [-3.5, -8.5, -13.0]:
+		var truss := MeshInstance3D.new()
+		truss.mesh = truss_mesh
+		truss.material_override = steel_mat
+		truss.position = Vector3(lot_center_x, lot_ground_y + door_h + 0.1, garage_z + tz_off)
+		_static_root.add_child(truss)
+
 	var lamp_mesh := BoxMesh.new()
-	lamp_mesh.size = Vector3(3.4, 0.18, 0.7)
+	lamp_mesh.size = Vector3(3.2, 0.16, 0.65)
 	for lx_idx in range(-2, 3):
 		var lamp := MeshInstance3D.new()
 		lamp.mesh = lamp_mesh
-		lamp.material_override = lamp_mat
-		lamp.position = Vector3(lot_center_x + float(lx_idx) * 6.4, lot_ground_y + door_h - 0.4, garage_z - 4.0)
+		lamp.material_override = soffit_led_mat
+		lamp.position = Vector3(lot_center_x + float(lx_idx) * 5.8, lot_ground_y + door_h - 0.25, garage_z - 4.2)
 		_static_root.add_child(lamp)
 
-	# Bold 3D Garage Title Sign on upper facade
+	# 11. Illuminated Architectural "GARAGE" Signboard mounted cleanly on the upper facade
+	var sign_w: float = 17.5
+	var sign_h: float = 3.2
+	var sign_y: float = lot_ground_y + door_h + upper_h * 0.50
+	var sign_box := MeshInstance3D.new()
+	var sign_box_mesh := BoxMesh.new()
+	sign_box_mesh.size = Vector3(sign_w, sign_h, 0.48)
+	sign_box.mesh = sign_box_mesh
+	sign_box.material_override = steel_mat
+	sign_box.position = Vector3(lot_center_x, sign_y, garage_z + 0.92)
+	_static_root.add_child(sign_box)
+
+	var sign_border := MeshInstance3D.new()
+	var sign_border_mesh := BoxMesh.new()
+	sign_border_mesh.size = Vector3(sign_w + 0.36, sign_h + 0.30, 0.34)
+	sign_border.mesh = sign_border_mesh
+	sign_border.material_override = aluminum_mat
+	sign_border.position = Vector3(lot_center_x, sign_y, garage_z + 0.84)
+	_static_root.add_child(sign_border)
+
+	# Subtle warm LED wash bar lighting the "GARAGE" sign from above
+	var sign_led := MeshInstance3D.new()
+	var sign_led_mesh := BoxMesh.new()
+	sign_led_mesh.size = Vector3(sign_w - 1.2, 0.14, 0.22)
+	sign_led.mesh = sign_led_mesh
+	sign_led.material_override = soffit_led_mat
+	sign_led.position = Vector3(lot_center_x, sign_y + sign_h * 0.5 + 0.22, garage_z + 1.28)
+	_static_root.add_child(sign_led)
+
 	var sign_lbl := Label3D.new()
-	sign_lbl.text = "CAR REFILL GARAGE"
-	sign_lbl.font_size = 112
+	sign_lbl.text = "GARAGE"
+	sign_lbl.font_size = 152
 	sign_lbl.pixel_size = 0.028
-	sign_lbl.modulate = Color(1.0, 0.94, 0.42)
+	sign_lbl.modulate = Color(0.98, 0.96, 0.90)
 	sign_lbl.outline_modulate = Color(0.05, 0.06, 0.08)
 	sign_lbl.outline_size = 18
-	sign_lbl.position = Vector3(lot_center_x, lot_ground_y + door_h + upper_h * 0.54, garage_z + 0.82)
+	sign_lbl.position = Vector3(lot_center_x, sign_y, garage_z + 1.22)
 	_static_root.add_child(sign_lbl)
 
-	# Flashing amber warning beacons on left & right of the garage door lintel
+	# 12. Flashing amber warning beacons mounted in dark steel wall brackets beside the canopy
 	var beacon_mesh := SphereMesh.new()
-	beacon_mesh.radius = 0.52
-	beacon_mesh.height = 1.04
+	beacon_mesh.radius = 0.44
+	beacon_mesh.height = 0.88
+	var bracket_mesh := BoxMesh.new()
+	bracket_mesh.size = Vector3(0.75, 0.24, 0.72)
 	for side: float in [-1.0, 1.0]:
+		var bx: float = lot_center_x + side * (door_w * 0.5 + 1.65)
+		var by: float = lot_ground_y + door_h + 1.25
+		var brk := MeshInstance3D.new()
+		brk.mesh = bracket_mesh
+		brk.material_override = steel_mat
+		brk.position = Vector3(bx, by - 0.38, garage_z + 0.96)
+		_static_root.add_child(brk)
+
 		var b_mat := StandardMaterial3D.new()
 		b_mat.albedo_color = Color(0.45, 0.24, 0.05)
 		b_mat.emission_enabled = true
@@ -1039,27 +1635,31 @@ func _build_garage_building() -> void:
 		var b_inst := MeshInstance3D.new()
 		b_inst.mesh = beacon_mesh
 		b_inst.material_override = b_mat
-		b_inst.position = Vector3(
-			lot_center_x + side * (door_w * 0.5 + 1.5),
-			lot_ground_y + door_h + 0.9,
-			garage_z + 0.85
-		)
+		b_inst.position = Vector3(bx, by, garage_z + 1.06)
 		_static_root.add_child(b_inst)
 
-	# 8-slat corrugated metallic roll-up garage door
+	# 13. 10-Slat Ribbed Brushed-Aluminum Roll-Up Garage Door with Yellow Safety Bottom Lip
 	var slat_h: float = door_h / float(DOOR_SLAT_COUNT)
 	var slat_mesh := BoxMesh.new()
-	slat_mesh.size = Vector3(door_w + 0.1, slat_h - 0.05, 0.34)
+	slat_mesh.size = Vector3(door_w + 0.06, slat_h - 0.04, 0.32)
 
-	var slat_mat_a := StandardMaterial3D.new()
-	slat_mat_a.albedo_color = Color(0.76, 0.80, 0.84)
-	slat_mat_a.metallic = 0.58
-	slat_mat_a.roughness = 0.36
+	var slat_mat_a := ShaderMaterial.new()
+	slat_mat_a.shader = PbrMetalPaintShader
+	slat_mat_a.set_shader_parameter("base_color", Color(0.70, 0.74, 0.79))
+	slat_mat_a.set_shader_parameter("metallic_val", 0.68)
+	slat_mat_a.set_shader_parameter("roughness_val", 0.32)
+	slat_mat_a.set_shader_parameter("clearcoat_val", 0.35)
+	slat_mat_a.set_shader_parameter("panel_scale", 0.85)
+	slat_mat_a.set_shader_parameter("weathering", 0.08)
 
-	var slat_mat_b := StandardMaterial3D.new()
-	slat_mat_b.albedo_color = Color(0.66, 0.70, 0.75)
-	slat_mat_b.metallic = 0.58
-	slat_mat_b.roughness = 0.40
+	var slat_mat_b := ShaderMaterial.new()
+	slat_mat_b.shader = PbrMetalPaintShader
+	slat_mat_b.set_shader_parameter("base_color", Color(0.60, 0.64, 0.70))
+	slat_mat_b.set_shader_parameter("metallic_val", 0.68)
+	slat_mat_b.set_shader_parameter("roughness_val", 0.36)
+	slat_mat_b.set_shader_parameter("clearcoat_val", 0.30)
+	slat_mat_b.set_shader_parameter("panel_scale", 0.85)
+	slat_mat_b.set_shader_parameter("weathering", 0.10)
 
 	_door_slats.clear()
 	_door_slat_base_y.resize(DOOR_SLAT_COUNT)
@@ -1068,7 +1668,10 @@ func _build_garage_building() -> void:
 		_door_slat_base_y[i] = by
 		var slat := MeshInstance3D.new()
 		slat.mesh = slat_mesh
-		slat.material_override = slat_mat_a if (i % 2 == 0) else slat_mat_b
+		if i == 0:
+			slat.material_override = hazard_mat
+		else:
+			slat.material_override = slat_mat_a if (i % 2 == 0) else slat_mat_b
 		slat.position = Vector3(lot_center_x, by, garage_z + 0.12)
 		_static_root.add_child(slat)
 		_door_slats.append(slat)
@@ -1099,7 +1702,7 @@ func _pulse_beacons(dt: float) -> void:
 	_beacon_blink_time += dt * 11.0
 	var pulse: float = 0.5 + 0.5 * sin(_beacon_blink_time)
 	for i in range(_beacon_mats.size()):
-		var bm := _beacon_mats[i] as StandardMaterial3D
+		var bm: StandardMaterial3D = _beacon_mats[i] as StandardMaterial3D
 		if bm != null:
 			var p: float = pulse if (i % 2 == 0) else (1.0 - pulse)
 			bm.emission_energy_multiplier = lerpf(0.4, 4.6, p)

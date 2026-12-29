@@ -121,16 +121,17 @@ func _draw() -> void:
 		draw_circle(db_pt, 5.0, Color(0.88, 0.16, 0.16))
 		draw_circle(db_pt, 2.2, Color(0.18, 0.78, 0.32))
 
-	# Draw live 10x20 color-coded Car Smash lot + back garage bar
+	# Draw live 8x15 color-coded Car Smash lot + Power-Up markers + back GARAGE bar
 	if not _car_grid_snapshot.is_empty():
-		var g_cols: int = int(_car_grid_snapshot.get("cols", 10))
-		var g_rows: int = int(_car_grid_snapshot.get("rows", 20))
+		var g_cols: int = int(_car_grid_snapshot.get("cols", 8))
+		var g_rows: int = int(_car_grid_snapshot.get("rows", 15))
 		var g_cx: float = float(_car_grid_snapshot.get("center_x", 0.0))
 		var g_fz: float = float(_car_grid_snapshot.get("front_z", -42.0))
-		var g_cell_x: float = float(_car_grid_snapshot.get("cell_x", 3.2))
-		var g_cell_z: float = float(_car_grid_snapshot.get("cell_z", 4.6))
-		var g_gz: float = float(_car_grid_snapshot.get("garage_z", -136.0))
+		var g_cell_x: float = float(_car_grid_snapshot.get("cell_x", 3.5))
+		var g_cell_z: float = float(_car_grid_snapshot.get("cell_z", 4.9))
+		var g_gz: float = float(_car_grid_snapshot.get("garage_z", -116.0))
 		var g_colors: PackedInt32Array = _car_grid_snapshot.get("colors", PackedInt32Array())
+		var g_powerups: PackedInt32Array = _car_grid_snapshot.get("powerups", PackedInt32Array())
 		var g_pal: Array = _car_grid_snapshot.get("palette", [])
 		var hw: float = float(g_cols) * g_cell_x * 0.5
 
@@ -138,14 +139,14 @@ func _draw() -> void:
 		var tl_lot := _world_to_ui(g_cx - hw - 2.0, g_gz)
 		var br_lot := _world_to_ui(g_cx + hw + 2.0, g_fz + g_cell_z * 0.6)
 		draw_rect(Rect2(tl_lot, br_lot - tl_lot), Color(0.12, 0.13, 0.16, 0.92), true)
-		# Back garage building bar
-		var tl_gar := _world_to_ui(g_cx - hw - 3.0, g_gz - 9.0)
-		var br_gar := _world_to_ui(g_cx + hw + 3.0, g_gz)
-		draw_rect(Rect2(tl_gar, br_gar - tl_gar), Color(0.45, 0.48, 0.54), true)
-		draw_line(Vector2(tl_gar.x, br_gar.y), Vector2(br_gar.x, br_gar.y), Color(1.0, 0.82, 0.14), 2.0)
+		# Back GARAGE building bar
+		var tl_gar := _world_to_ui(g_cx - hw - 4.0, g_gz - 10.5)
+		var br_gar := _world_to_ui(g_cx + hw + 4.0, g_gz)
+		draw_rect(Rect2(tl_gar, br_gar - tl_gar), Color(0.32, 0.36, 0.42), true)
+		draw_line(Vector2(tl_gar.x, br_gar.y), Vector2(br_gar.x, br_gar.y), Color(0.86, 0.18, 0.16), 2.2)
 
-		var dot_w: float = maxf(2.4, (br_lot.x - tl_lot.x) / float(g_cols) - 0.8)
-		var dot_h: float = maxf(2.4, (br_lot.y - tl_lot.y) / float(g_rows) - 0.8)
+		var dot_w: float = maxf(2.8, (br_lot.x - tl_lot.x) / float(g_cols) - 0.8)
+		var dot_h: float = maxf(2.8, (br_lot.y - tl_lot.y) / float(g_rows) - 0.8)
 		for r in range(g_rows):
 			for c in range(g_cols):
 				var idx: int = r * g_cols + c
@@ -154,11 +155,27 @@ func _draw() -> void:
 				var cid: int = g_colors[idx]
 				if cid < 0 or cid >= g_pal.size():
 					continue
+				var pu_id: int = g_powerups[idx] if idx < g_powerups.size() else 0
 				var wx: float = g_cx - hw + (float(c) + 0.5) * g_cell_x
 				var wz: float = g_fz - float(r) * g_cell_z
 				var pt := _world_to_ui(wx, wz)
-				var car_col: Color = g_pal[cid]
-				draw_rect(Rect2(pt - Vector2(dot_w * 0.5, dot_h * 0.5), Vector2(dot_w, dot_h)), car_col, true)
+				var cell_rect := Rect2(pt - Vector2(dot_w * 0.5, dot_h * 0.5), Vector2(dot_w, dot_h))
+				if pu_id == 1:
+					# Bomb 3x3 car: dark body + glowing red-orange border & hot core dot
+					draw_rect(cell_rect, Color(0.10, 0.10, 0.12), true)
+					draw_rect(cell_rect, Color(1.0, 0.32, 0.12), false, 1.4)
+					draw_circle(pt, maxf(1.4, minf(dot_w, dot_h) * 0.32), Color(1.0, 0.55, 0.12))
+				elif pu_id == 2:
+					# Rainbow Wild car: bright cyan fill + crisp white border
+					draw_rect(cell_rect, Color(0.28, 0.94, 1.0), true)
+					draw_rect(cell_rect, Color(1.0, 1.0, 1.0), false, 1.2)
+				elif pu_id == 3:
+					# 2X Gold multiplier car: brilliant gold + white highlight
+					draw_rect(cell_rect, Color(1.0, 0.84, 0.16), true)
+					draw_rect(cell_rect, Color(1.0, 0.98, 0.78), false, 1.2)
+				else:
+					var car_col: Color = g_pal[cid]
+					draw_rect(cell_rect, car_col, true)
 
 	# Draw live Naval Strike warships on the ocean radar
 	if not _naval_fleet_snapshot.is_empty():
