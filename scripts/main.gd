@@ -325,7 +325,6 @@ func _process(delta: float) -> void:
 			_refresh_aim_and_camera(false)
 
 	if ball.state == BallPhysicsScript.State.IN_FLIGHT or ball.state == BallPhysicsScript.State.ROLLING:
-		tracer.add_point(ball.global_position)
 		cam.update_follow_target(ball.global_position, ball.velocity)
 		hud.minimap.update_state(ball.global_position, _get_total_aim_yaw(), _get_selected_carry_m(), false)
 

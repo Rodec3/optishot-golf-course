@@ -3,6 +3,7 @@ class_name ShotTracer
 
 ## Renders a glowing 3D shot trajectory ribbon following the golf ball in flight.
 
+var enabled: bool = false
 var _mesh_instance: MeshInstance3D
 var _ribbon_mesh: ImmediateMesh
 var _points: Array[Vector3] = []
@@ -23,6 +24,7 @@ func _ready() -> void:
 	_mesh_instance.mesh = _ribbon_mesh
 	_mesh_instance.material_override = mat
 	_mesh_instance.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_mesh_instance.visible = enabled
 	add_child(_mesh_instance)
 
 
@@ -32,12 +34,16 @@ func clear_trace() -> void:
 
 
 func start_trace(start_pos: Vector3) -> void:
-	_points.clear()
+	clear_trace()
+	if not enabled:
+		return
 	_points.append(start_pos)
 	_rebuild_mesh()
 
 
 func add_point(pos: Vector3) -> void:
+	if not enabled:
+		return
 	if _points.is_empty():
 		_points.append(pos)
 		return
