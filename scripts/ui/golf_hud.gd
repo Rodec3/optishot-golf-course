@@ -16,6 +16,7 @@ signal toggle_grid_requested()
 signal toggle_flyover_requested()
 signal cycle_lighting_requested()
 signal cycle_theme_requested()
+signal cycle_tee_requested()
 signal hole_jump_requested(hole_index: int)
 signal next_hole_requested()
 signal restart_round_requested()
@@ -51,7 +52,12 @@ var _btn_grid: Button
 var _btn_flyover: Button
 var _btn_lighting: Button
 var _btn_theme: Button
+var _btn_tee: Button
 var _hole_btn_row: HBoxContainer
+var _btn_hole_indicator: Button
+var _hole_nav_count: int = 1
+var _hole_nav_idx: int = 0
+var _hole_nav_prefix: String = "Hole"
 
 # Bottom-left club & aim
 var _lbl_club_name: Label
@@ -78,6 +84,7 @@ var _toast_timer: float = 0.0
 # Scorecard / Mode Results modal
 var _scorecard_overlay: ColorRect
 var _scorecard_title: Label
+var _scorecard_scroll: ScrollContainer
 var _scorecard_rows_box: VBoxContainer
 var _scorecard_summary: Label
 var _btn_next_hole: Button
@@ -119,13 +126,39 @@ func populate_catalog(courses_list: Array, games_list: Array) -> void:
 func rebuild_hole_buttons(hole_count: int, label_prefix: String = "Hole") -> void:
 	for c in _hole_btn_row.get_children():
 		c.queue_free()
-	var count := mini(hole_count, 5)
-	_hole_btn_row.visible = (count > 1)
-	for i in range(count):
-		var idx := i
-		var hb := _make_button("%s %d" % [label_prefix, idx + 1], func(): emit_signal("hole_jump_requested", idx))
-		hb.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		_hole_btn_row.add_child(hb)
+	_btn_hole_indicator = null
+	_hole_nav_count = maxi(1, hole_count)
+	_hole_nav_idx = 0
+	_hole_nav_prefix = label_prefix
+	_hole_btn_row.visible = (hole_count > 1)
+	if hole_count <= 5:
+		for i in range(hole_count):
+			var idx := i
+			var hb := _make_button("%s %d" % [label_prefix, idx + 1], func(): emit_signal("hole_jump_requested", idx))
+			hb.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+			_hole_btn_row.add_child(hb)
+	else:
+		var btn_prev := _make_button("<", func():
+			var prev_idx: int = (_hole_nav_idx - 1 + _hole_nav_count) % _hole_nav_count
+			emit_signal("hole_jump_requested", prev_idx)
+		)
+		_btn_hole_indicator = _make_button("%s 1 / %d" % [label_prefix, hole_count], func():
+			emit_signal("scorecard_toggle_requested")
+		, Color(0.16, 0.30, 0.38))
+		_btn_hole_indicator.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		var btn_next := _make_button(">", func():
+			var next_idx: int = (_hole_nav_idx + 1) % _hole_nav_count
+			emit_signal("hole_jump_requested", next_idx)
+		)
+		_hole_btn_row.add_child(btn_prev)
+		_hole_btn_row.add_child(_btn_hole_indicator)
+		_hole_btn_row.add_child(btn_next)
+
+
+func update_active_hole_nav(hole_idx: int) -> void:
+	_hole_nav_idx = clampi(hole_idx, 0, maxi(0, _hole_nav_count - 1))
+	if _btn_hole_indicator != null and is_instance_valid(_btn_hole_indicator):
+		_btn_hole_indicator.text = "%s %d / %d" % [_hole_nav_prefix, _hole_nav_idx + 1, _hole_nav_count]
 
 
 func update_hole_hud(data: Dictionary) -> void:
@@ -303,6 +336,23 @@ func set_theme_button_label(theme: String) -> void:
 		_btn_theme.text = "Style: %s" % nice
 
 
+func set_tee_button_state(show_btn: bool, tee_name: String = "", total_yd: int = 0, tee_color: Color = Color(0.16, 0.38, 0.72)) -> void:
+	if _btn_tee == null:
+		return
+	_btn_tee.visible = show_btn
+	if show_btn:
+		_btn_tee.text = "Tees: %s (%d yds)" % [tee_name, total_yd]
+		var sb := _btn_tee.get_theme_stylebox("normal") as StyleBoxFlat
+		if sb != null:
+			var bg := tee_color.darkened(0.32)
+			if tee_color.get_luminance() > 0.72:
+				bg = Color(0.32, 0.36, 0.40)
+			sb.bg_color = bg
+			var sb_h := _btn_tee.get_theme_stylebox("hover") as StyleBoxFlat
+			if sb_h != null:
+				sb_h.bg_color = bg.lightened(0.14)
+
+
 func show_toast(message: String, duration: float = 3.0) -> void:
 	_toast_label.text = message
 	_toast_panel.visible = true
@@ -338,22 +388,39 @@ func is_scorecard_visible() -> bool:
 	return _scorecard_overlay != null and _scorecard_overlay.visible
 
 
-func show_scorecard(course_title: String, holes: Array, scores: Array, current_hole_idx: int, hole_completed: bool, round_completed: bool, bonus_points: int = 0) -> void:
-	_scorecard_title.text = "%s — SCORECARD" % course_title.to_upper()
+func show_scorecard(course_title: String, holes: Array, scores: Array, current_hole_idx: int, hole_completed: bool, round_completed: bool, bonus_points: int = 0, active_tee_id: String = "", active_tee_name: String = "") -> void:
+	var tee_suffix: String = (" (%s TEES)" % active_tee_name.to_upper()) if not active_tee_name.is_empty() else ""
+	_scorecard_title.text = "%s%s — SCORECARD" % [course_title.to_upper(), tee_suffix]
 	for child in _scorecard_rows_box.get_children():
 		child.queue_free()
 
-	var total_par := 0
-	var total_strokes := 0
-	var played_par := 0
+	var is_18: bool = (holes.size() >= 18)
+	if _scorecard_scroll != null:
+		_scorecard_scroll.custom_minimum_size = Vector2(610, 390 if holes.size() > 7 else 160)
 
-	_scorecard_rows_box.add_child(_make_score_row("HOLE", "NAME", "YDS", "PAR", "SCORE", true))
+	var total_par: int = 0
+	var total_yds: int = 0
+	var total_strokes: int = 0
+	var played_par: int = 0
+	var out_par: int = 0
+	var out_yds: int = 0
+	var out_strokes: int = 0
+	var in_par: int = 0
+	var in_yds: int = 0
+	var in_strokes: int = 0
+
+	_scorecard_rows_box.add_child(_make_score_row("HOLE", "NAME", "YDS", "PAR", "SCORE", true, -1))
 
 	for i in range(holes.size()):
 		var h: Dictionary = holes[i]
-		var par := int(h.get("par", 4))
-		var yds := int(h.get("yardage", 350))
+		var par: int = int(h.get("par", 4))
+		var yds: int = int(h.get("yardage", 350))
+		if not active_tee_id.is_empty():
+			var ty: Dictionary = h.get("tee_yardages", {})
+			if ty.has(active_tee_id):
+				yds = int(ty[active_tee_id])
 		total_par += par
+		total_yds += yds
 		var sc: int = int(scores[i]) if i < scores.size() else 0
 		var score_str := "-"
 		if sc > 0:
@@ -363,24 +430,60 @@ func show_scorecard(course_title: String, holes: Array, scores: Array, current_h
 			var diff_s := "E" if diff == 0 else ("%+d" % diff)
 			score_str = "%d (%s)" % [sc, diff_s]
 		elif i == current_hole_idx:
-			score_str = "Playing"
+			score_str = "▶ Playing"
+
+		if i < 9:
+			out_par += par
+			out_yds += yds
+			out_strokes += sc
+		else:
+			in_par += par
+			in_yds += yds
+			in_strokes += sc
+
+		var hcp_val: int = int(h.get("handicap", 0))
+		var hname: String = str(h.get("name", ""))
+		if hcp_val > 0:
+			hname = "%s (HCP %d)" % [hname, hcp_val]
 
 		_scorecard_rows_box.add_child(_make_score_row(
 			str(h.get("hole_number", i + 1)),
-			str(h.get("name", "")),
+			hname,
 			str(yds),
 			str(par),
 			score_str,
-			false
+			false,
+			i
 		))
+
+		if is_18 and i == 8:
+			_scorecard_rows_box.add_child(_make_score_row(
+				"OUT",
+				"Front 9 Subtotal",
+				str(out_yds),
+				str(out_par),
+				str(out_strokes) if out_strokes > 0 else "-",
+				true,
+				-1
+			))
+		elif is_18 and i == 17:
+			_scorecard_rows_box.add_child(_make_score_row(
+				"IN",
+				"Back 9 Subtotal",
+				str(in_yds),
+				str(in_par),
+				str(in_strokes) if in_strokes > 0 else "-",
+				true,
+				-1
+			))
 
 	var net_diff := total_strokes - played_par
 	var diff_txt := "E" if net_diff == 0 else ("%+d" % net_diff)
 	var bonus_txt := ("  |  Arcade Ring Bonus: +%d pts" % bonus_points) if bonus_points > 0 else ""
 	if total_strokes == 0:
-		_scorecard_summary.text = "Course Par: %d%s" % [total_par, bonus_txt]
+		_scorecard_summary.text = "Course Par: %d  •  Total: %d yds%s  (Click any hole # to jump)" % [total_par, total_yds, bonus_txt]
 	else:
-		_scorecard_summary.text = "Total: %d (%s)%s" % [total_strokes, diff_txt, bonus_txt]
+		_scorecard_summary.text = "Total: %d (%s)  •  Par %d  •  %d yds%s" % [total_strokes, diff_txt, total_par, total_yds, bonus_txt]
 
 	_btn_next_hole.text = "Next Hole"
 	_btn_next_hole.visible = hole_completed and not round_completed
@@ -394,6 +497,9 @@ func show_game_summary(title: String, rows: Array, summary_text: String, show_ne
 	_scorecard_title.text = title.to_upper()
 	for child in _scorecard_rows_box.get_children():
 		child.queue_free()
+
+	if _scorecard_scroll != null:
+		_scorecard_scroll.custom_minimum_size = Vector2(610, 220 if rows.size() > 6 else 140)
 
 	for r in rows:
 		var lbl := _make_label(str(r), 15, Color(0.92, 0.96, 0.98))
@@ -529,6 +635,10 @@ func _build_ui() -> void:
 	tools_grid.add_child(_btn_lighting)
 	tools_grid.add_child(_btn_theme)
 
+	_btn_tee = _make_button("Tees: Blue", func(): emit_signal("cycle_tee_requested"), Color(0.14, 0.30, 0.62))
+	_btn_tee.visible = false
+	tr_vbox.add_child(_btn_tee)
+
 	var btn_card := _make_button("Scorecard / Stats  [Tab]", func(): emit_signal("scorecard_toggle_requested"))
 	tr_vbox.add_child(btn_card)
 
@@ -651,22 +761,28 @@ func _build_ui() -> void:
 	_scorecard_overlay.add_child(center_box)
 
 	var sc_panel := _make_card_panel()
-	sc_panel.custom_minimum_size = Vector2(600, 0)
+	sc_panel.custom_minimum_size = Vector2(650, 0)
 	center_box.add_child(sc_panel)
 
 	var sc_vbox := VBoxContainer.new()
 	sc_vbox.add_theme_constant_override("separation", 12)
 	sc_panel.add_child(sc_vbox)
 
-	_scorecard_title = _make_label("SCORECARD", 22, Color.WHITE)
+	_scorecard_title = _make_label("SCORECARD", 21, Color.WHITE)
 	_scorecard_title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	sc_vbox.add_child(_scorecard_title)
 
-	_scorecard_rows_box = VBoxContainer.new()
-	_scorecard_rows_box.add_theme_constant_override("separation", 6)
-	sc_vbox.add_child(_scorecard_rows_box)
+	_scorecard_scroll = ScrollContainer.new()
+	_scorecard_scroll.custom_minimum_size = Vector2(610, 390)
+	_scorecard_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	sc_vbox.add_child(_scorecard_scroll)
 
-	_scorecard_summary = _make_label("", 16, Color(0.45, 0.96, 0.68))
+	_scorecard_rows_box = VBoxContainer.new()
+	_scorecard_rows_box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_scorecard_rows_box.add_theme_constant_override("separation", 5)
+	_scorecard_scroll.add_child(_scorecard_rows_box)
+
+	_scorecard_summary = _make_label("", 15, Color(0.45, 0.96, 0.68))
 	_scorecard_summary.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	sc_vbox.add_child(_scorecard_summary)
 
@@ -696,7 +812,7 @@ func _build_ui() -> void:
 	_menu_overlay.add_child(menu_center)
 
 	var menu_panel := _make_card_panel()
-	menu_panel.custom_minimum_size = Vector2(880, 0)
+	menu_panel.custom_minimum_size = Vector2(920, 0)
 	menu_center.add_child(menu_panel)
 
 	var menu_vbox := VBoxContainer.new()
@@ -707,7 +823,7 @@ func _build_ui() -> void:
 	m_title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	menu_vbox.add_child(m_title)
 
-	var m_sub := _make_label("Choose a themed 3-hole course or jump straight into an arcade golf game!", 14, Color(0.75, 0.88, 0.92))
+	var m_sub := _make_label("Play real 18-hole scorecard courses, themed 3-hole courses, or arcade golf games!", 14, Color(0.75, 0.88, 0.92))
 	m_sub.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	menu_vbox.add_child(m_sub)
 
@@ -718,18 +834,28 @@ func _build_ui() -> void:
 	var col_l := VBoxContainer.new()
 	col_l.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	col_l.add_theme_constant_override("separation", 8)
-	col_l.add_child(_make_label("THEMED 3-HOLE COURSES", 15, Color(0.45, 0.95, 0.68)))
+	col_l.add_child(_make_label("GOLF COURSES", 15, Color(0.45, 0.95, 0.68)))
+	var courses_scroll := ScrollContainer.new()
+	courses_scroll.custom_minimum_size = Vector2(420, 420)
+	courses_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	col_l.add_child(courses_scroll)
 	_menu_courses_box = VBoxContainer.new()
+	_menu_courses_box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_menu_courses_box.add_theme_constant_override("separation", 8)
-	col_l.add_child(_menu_courses_box)
+	courses_scroll.add_child(_menu_courses_box)
 
 	var col_r := VBoxContainer.new()
 	col_r.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	col_r.add_theme_constant_override("separation", 8)
 	col_r.add_child(_make_label("GOLF GAMES & CHALLENGES", 15, Color(1.0, 0.86, 0.34)))
+	var games_scroll := ScrollContainer.new()
+	games_scroll.custom_minimum_size = Vector2(420, 420)
+	games_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	col_r.add_child(games_scroll)
 	_menu_games_box = VBoxContainer.new()
+	_menu_games_box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_menu_games_box.add_theme_constant_override("separation", 8)
-	col_r.add_child(_menu_games_box)
+	games_scroll.add_child(_menu_games_box)
 
 	cols.add_child(col_l)
 	cols.add_child(col_r)
@@ -849,18 +975,27 @@ func _make_slider_row(title: String, min_v: float, max_v: float, init_v: float, 
 	return { "container": row, "slider": sl, "label": lbl_val }
 
 
-func _make_score_row(c1: String, c2: String, c3: String, c4: String, c5: String, is_header: bool) -> HBoxContainer:
+func _make_score_row(c1: String, c2: String, c3: String, c4: String, c5: String, is_header: bool, hole_jump_idx: int = -1) -> HBoxContainer:
 	var row := HBoxContainer.new()
 	var col := Color(0.62, 0.88, 0.78) if is_header else Color.WHITE
-	var fsz := 13 if is_header else 15
-	var widths: PackedInt32Array = [56, 220, 68, 56, 120]
+	var fsz := 13 if is_header else 14
+	var widths: PackedInt32Array = [56, 250, 64, 52, 120]
 	var texts: PackedStringArray = [c1, c2, c3, c4, c5]
 	for i in range(5):
-		var l := _make_label(texts[i], fsz, col)
-		l.custom_minimum_size = Vector2(widths[i], 0)
-		if i != 1:
-			l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		row.add_child(l)
+		if i == 0 and hole_jump_idx >= 0:
+			var j_idx: int = hole_jump_idx
+			var hb := _make_button(texts[0], func():
+				hide_scorecard()
+				emit_signal("hole_jump_requested", j_idx)
+			, Color(0.14, 0.26, 0.30))
+			hb.custom_minimum_size = Vector2(widths[0], 0)
+			row.add_child(hb)
+		else:
+			var l := _make_label(texts[i], fsz, col)
+			l.custom_minimum_size = Vector2(widths[i], 0)
+			if i != 1:
+				l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+			row.add_child(l)
 	return row
 
 

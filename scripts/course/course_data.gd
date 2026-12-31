@@ -27,6 +27,8 @@ var shots_per_round: int = 10
 var target_score: int = 200
 var stimpmeter: float = 10.5
 var default_environment: String = "morning"
+var tee_sets: Array = []
+var active_tee_index: int = 0
 var holes: Array = []
 
 var active_hole_index: int = 0
@@ -36,7 +38,7 @@ var active_hole: Dictionary = {}
 var bounds_min_x: float = -120.0
 var bounds_max_x: float = 120.0
 var bounds_min_z: float = -400.0
-var bounds_max_z: float = 40.0
+var bounds_max_z: float = 45.0
 var water_level: float = -4.0
 
 var tee_pos_2d: Vector2 = Vector2.ZERO
@@ -101,6 +103,8 @@ func load_from_file(path: String) -> bool:
 	target_score = int(parsed.get("target_score", 200))
 	stimpmeter = float(parsed.get("stimpmeter", 10.5))
 	default_environment = str(parsed.get("default_environment", "morning"))
+	tee_sets = parsed.get("tee_sets", [])
+	active_tee_index = 0
 	holes = parsed.get("holes", [])
 
 	if holes.is_empty():
@@ -119,6 +123,58 @@ func uses_cup_and_pin() -> bool:
 	return mode in ["stroke_play", "closest_to_pin"]
 
 
+func has_tee_sets() -> bool:
+	return tee_sets.size() > 1
+
+
+func get_active_tee_set() -> Dictionary:
+	if tee_sets.is_empty():
+		return {}
+	return tee_sets[clampi(active_tee_index, 0, tee_sets.size() - 1)]
+
+
+func get_active_tee_id() -> String:
+	return str(get_active_tee_set().get("id", ""))
+
+
+func get_active_tee_name() -> String:
+	return str(get_active_tee_set().get("name", ""))
+
+
+func get_active_tee_color() -> Color:
+	var ts: Dictionary = get_active_tee_set()
+	var col_arr: Array = ts.get("color", [])
+	if col_arr.size() >= 3:
+		return Color(float(col_arr[0]), float(col_arr[1]), float(col_arr[2]))
+	return Color(0.92, 0.76, 0.24)
+
+
+func get_hole_yardage(index: int) -> int:
+	if index < 0 or index >= holes.size():
+		return 350
+	var h: Dictionary = holes[index]
+	var tid: String = get_active_tee_id()
+	if not tid.is_empty():
+		var ty: Dictionary = h.get("tee_yardages", {})
+		if ty.has(tid):
+			return int(ty[tid])
+	return int(h.get("yardage", 350))
+
+
+func get_total_yardage() -> int:
+	var total: int = 0
+	for i in range(holes.size()):
+		total += get_hole_yardage(i)
+	return total
+
+
+func cycle_tee_set() -> void:
+	if tee_sets.size() <= 1:
+		return
+	active_tee_index = (active_tee_index + 1) % tee_sets.size()
+	select_hole(active_hole_index)
+
+
 func select_hole(index: int) -> void:
 	if holes.is_empty():
 		return
@@ -133,7 +189,8 @@ func select_hole(index: int) -> void:
 	water_level = float(active_hole.get("water_level", -4.0))
 
 	var t: Array = active_hole.get("tee", [0.0, 0.0])
-	tee_pos_2d = Vector2(float(t[0]), float(t[1]))
+	var base_tee := Vector2(float(t[0]), float(t[1]))
+	tee_pos_2d = base_tee
 
 	var a: Array = active_hole.get("aim_target", [0.0, -200.0])
 	aim_target_2d = Vector2(float(a[0]), float(a[1]))
@@ -168,6 +225,31 @@ func select_hole(index: int) -> void:
 	tee_box_rot_rad = deg_to_rad(float(tb.get("rotation_deg", 0.0)))
 	tee_box_cos = cos(-tee_box_rot_rad)
 	tee_box_sin = sin(-tee_box_rot_rad)
+
+	# Apply active tee-set offset (e.g. Blue -> White -> Red tees on real scorecard courses)
+	var tid: String = get_active_tee_id()
+	if not tid.is_empty():
+		var tpos_map: Dictionary = active_hole.get("tee_positions", {})
+		if tpos_map.has(tid):
+			var tp_arr: Array = tpos_map[tid]
+			var new_tee := Vector2(float(tp_arr[0]), float(tp_arr[1]))
+			var delta_v := new_tee - base_tee
+			tee_pos_2d = new_tee
+			tee_box_center += delta_v
+		else:
+			var ty_map: Dictionary = active_hole.get("tee_yardages", {})
+			if ty_map.has(tid):
+				var base_yd: float = float(active_hole.get("yardage", 350))
+				var sel_yd: float = float(ty_map[tid])
+				var shift_m: float = (base_yd - sel_yd) * METERS_PER_YARD
+				if absf(shift_m) > 0.5:
+					var aim_dir := aim_target_2d - base_tee
+					if aim_dir.length_squared() < 16.0:
+						aim_dir = pin_pos_2d - base_tee
+					if aim_dir.length_squared() > 1.0:
+						var shift_v := aim_dir.normalized() * shift_m
+						tee_pos_2d = base_tee + shift_v
+						tee_box_center += shift_v
 
 	var gr: Dictionary = active_hole.get("green", {})
 	var gc: Array = gr.get("center", [pin_pos_2d.x, pin_pos_2d.y])

@@ -4,14 +4,16 @@ A modular 3D golf simulator built in **Godot 4 (Forward+ Vulkan)** featuring mul
 
 ---
 
-## Included Themed 3-Hole Courses
+## Included Courses
 Press **`Esc`** (or click **`COURSES & GAMES`** in the HUD) to switch anytime—or click **`Style`** to restyle any course or mini-game live between **Realistic**, **Minecraft**, and **Mario** visuals!
 
-1. **Pinecrest Links (`courses/pinecrest_3hole.json`) — Realistic Alpine**
+1. **Granite Ridge — Ruby Course (`courses/granite_ridge_ruby.json`) — 18 Holes • Par 70**
+   - Full 18-hole course modeled from the official Granite Ridge Golf Club Ruby Course scorecard, featuring all 5 selectable tee sets (**Blue 5,747**, **Blue/White 5,524**, **White 5,300**, **White/Red 4,797**, and **Red 4,649 yds**), accurate hole layouts, doglegs, ponds/creeks, bunkers, escarpment ridges, and a scrollable Front 9 / Back 9 scorecard.
+2. **Pinecrest Links (`courses/pinecrest_3hole.json`) — Realistic Alpine (3 Holes)**
    - Mowed fairway/green stripes, Fresnel reflective ponds, pine & oak forests, subtle undulating greens.
-2. **Blockcraft Valley (`courses/blockcraft_valley.json`) — Minecraft / Voxel**
+3. **Blockcraft Valley (`courses/blockcraft_valley.json`) — Minecraft / Voxel (3 Holes)**
    - Terraced voxel cliffs with automatic dirt & cobblestone sides, pixelated emerald/fairway/sand blocks, square voxel lakes, blocky cube trees, and floating voxel clouds.
-3. **Mushroom Kingdom Links (`courses/mushroom_kingdom_links.json`) — Mario / Arcade**
+4. **Mushroom Kingdom Links (`courses/mushroom_kingdom_links.json`) — Mario / Arcade (3 Holes)**
    - Vibrant cel-shaded checkerboard fairways, giant glossy green Warp Pipes, spotted red & 1-UP toadstool mushrooms, tropical lagoon water, and floating golden **Sky Rings** that award bonus arcade points mid-flight.
 
 ## Included Golf Games

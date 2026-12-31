@@ -534,7 +534,10 @@ func _build_pin_and_cup(course: CourseData) -> void:
 func _build_tee_markers(course: CourseData) -> void:
 	var tee_pos := course.get_tee_position_3d()
 	var mat_gold := StandardMaterial3D.new()
-	mat_gold.albedo_color = Color(0.98, 0.22, 0.20) if course.theme == "arcade" else Color(0.92, 0.76, 0.24)
+	if course.has_tee_sets():
+		mat_gold.albedo_color = course.get_active_tee_color()
+	else:
+		mat_gold.albedo_color = Color(0.98, 0.22, 0.20) if course.theme == "arcade" else Color(0.92, 0.76, 0.24)
 	mat_gold.metallic = 0.35
 	mat_gold.roughness = 0.32
 

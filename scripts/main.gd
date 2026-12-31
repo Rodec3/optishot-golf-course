@@ -21,6 +21,13 @@ const THEME_CYCLE := ["realistic", "voxel", "arcade"]
 
 const CATALOG_COURSES := [
 	{
+		"title": "Granite Ridge — Ruby Course",
+		"badge": "18 Holes • Par 70",
+		"description": "Real 18-hole scorecard course (Blue 5,747 / White 5,300 / Red 4,649 yds) with 5 tee sets!",
+		"path": "res://courses/granite_ridge_ruby.json",
+		"accent": Color(0.62, 0.14, 0.20),
+	},
+	{
 		"title": "Pinecrest Links",
 		"badge": "Realistic",
 		"description": "3-hole alpine course — Par 4 opener, Mirror Pond Par 3, Ridgeview Par 5",
@@ -233,6 +240,7 @@ func _ready() -> void:
 	hud.toggle_flyover_requested.connect(_toggle_flyover)
 	hud.cycle_lighting_requested.connect(_cycle_lighting)
 	hud.cycle_theme_requested.connect(_cycle_theme)
+	hud.cycle_tee_requested.connect(_cycle_tee)
 	hud.hole_jump_requested.connect(_load_hole)
 	hud.next_hole_requested.connect(_advance_next_hole)
 	hud.restart_round_requested.connect(_restart_round)
@@ -259,6 +267,7 @@ func _load_course_file(path: String) -> void:
 	course_builder.apply_environment_preset(world_env, sun_light, LIGHTING_PRESETS[lighting_idx], course.theme)
 	hud.set_lighting_button_label(LIGHTING_PRESETS[lighting_idx])
 	hud.set_theme_button_label(course.theme)
+	hud.set_tee_button_state(course.has_tee_sets(), course.get_active_tee_name(), course.get_total_yardage(), course.get_active_tee_color())
 
 	var btn_prefix := "Hole"
 	if course.mode == "voxel_demolition":
@@ -355,6 +364,7 @@ func _load_hole(index: int) -> void:
 	course.select_hole(current_hole_idx)
 	course_builder.build_hole(course)
 	hud.minimap.rebuild_for_hole(course)
+	hud.update_active_hole_nav(current_hole_idx)
 	hud.hide_scorecard()
 	hud.hide_mode_menu()
 
@@ -696,7 +706,7 @@ func _handle_stroke_play_shot_end(result: Dictionary) -> void:
 		_refresh_hud_and_bridge()
 		await get_tree().create_timer(1.8).timeout
 		if hole_completed and course.mode == "stroke_play":
-			hud.show_scorecard(course.course_name, course.holes, hole_scores, current_hole_idx, true, _is_round_complete(), arcade_ring_points)
+			hud.show_scorecard(course.course_name, course.holes, hole_scores, current_hole_idx, true, _is_round_complete(), arcade_ring_points, course.get_active_tee_id(), course.get_active_tee_name())
 		return
 
 	if bool(result.get("hit_water", false)):
@@ -1367,7 +1377,7 @@ func _toggle_scorecard() -> void:
 		"voxel_demolition": _show_demolition_summary(hole_completed)
 		"closest_to_pin": _show_ctp_summary(hole_completed)
 		"long_drive": _show_long_drive_summary(hole_completed)
-		_: hud.show_scorecard(course.course_name, course.holes, hole_scores, current_hole_idx, hole_completed, _is_round_complete(), arcade_ring_points)
+		_: hud.show_scorecard(course.course_name, course.holes, hole_scores, current_hole_idx, hole_completed, _is_round_complete(), arcade_ring_points, course.get_active_tee_id(), course.get_active_tee_name())
 
 
 func _cycle_lighting() -> void:
@@ -1399,6 +1409,15 @@ func _cycle_theme() -> void:
 	_refresh_aim_and_camera(false)
 	_refresh_hud_and_bridge()
 	hud.show_toast("Course Style switched to %s!" % course.theme.capitalize(), 2.0)
+
+
+func _cycle_tee() -> void:
+	if not course.has_tee_sets() or ball.state != BallPhysicsScript.State.AT_REST:
+		return
+	course.cycle_tee_set()
+	hud.set_tee_button_state(true, course.get_active_tee_name(), course.get_total_yardage(), course.get_active_tee_color())
+	_load_hole(current_hole_idx)
+	hud.show_toast("Tees switched to %s (%d yds total)" % [course.get_active_tee_name().to_upper(), course.get_total_yardage()], 2.4)
 
 
 func _advance_next_hole() -> void:
@@ -1598,8 +1617,12 @@ func _refresh_hud_and_bridge() -> void:
 			hud_payload["secondary_metric_text"] = "BEST DRIVE"
 		_:
 			var ring_txt := ("  |  RINGS +%d" % arcade_ring_points) if arcade_ring_points > 0 else ""
+			var hole_yd: int = course.get_hole_yardage(current_hole_idx)
+			var tee_tag: String = ("%s TEES  |  " % course.get_active_tee_name().to_upper()) if course.has_tee_sets() else ""
+			var hcp_val: int = int(h.get("handicap", 0))
+			var hcp_tag: String = ("  |  HCP %d" % hcp_val) if hcp_val > 0 else ("  |  STIMP %.1f" % course.stimpmeter)
 			hud_payload["headline"] = "HOLE %d  •  %s" % [int(h.get("hole_number", 1)), str(h.get("name", ""))]
-			hud_payload["subline"] = "PAR %d  |  %d YDS  |  STIMP %.1f" % [int(h.get("par", 4)), int(h.get("yardage", 350)), course.stimpmeter]
+			hud_payload["subline"] = "%sPAR %d  |  %d YDS%s" % [tee_tag, int(h.get("par", 4)), hole_yd, hcp_tag]
 			hud_payload["status_line"] = "STROKE %d   (ROUND %s)%s" % [current_stroke, _format_round_to_par(), ring_txt]
 
 	hud.update_hole_hud(hud_payload)
