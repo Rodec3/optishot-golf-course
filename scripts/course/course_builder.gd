@@ -30,6 +30,7 @@ const FlagShader = preload("res://shaders/flag.gdshader")
 const GreenGridShader = preload("res://shaders/green_grid.gdshader")
 const FoliageRealisticShader = preload("res://shaders/foliage_realistic.gdshader")
 const BarkRealisticShader = preload("res://shaders/bark_realistic.gdshader")
+const RockRealisticShader = preload("res://shaders/rock_realistic.gdshader")
 
 var terrain_mesh_instance: MeshInstance3D
 var water_mesh_instance: MeshInstance3D
@@ -86,8 +87,13 @@ func build_hole(course: CourseData) -> void:
 		_build_green_grid(course)
 		_build_pin_and_cup(course)
 	_build_tee_markers(course)
+	_build_tee_architecture(course)
 	_build_yardage_stakes(course)
+	_build_cart_path_and_bridges(course)
 	_build_forest(course)
+	_build_understory_shrubs(course)
+	_build_escarpment_boulders(course)
+	_build_pond_reeds(course)
 	_build_grass_tufts(course)
 	_build_distant_mountains(course)
 	_build_theme_sky_props(course)
@@ -262,9 +268,9 @@ func _build_terrain(course: CourseData) -> void:
 	var size_x := max_x - min_x
 	var size_z := max_z - min_z
 
-	var cell_m := 1.8 if course.theme == "realistic" else 2.0
-	var cols := clampi(int(size_x / cell_m), 110, 180)
-	var rows := clampi(int(size_z / cell_m), 110, 230)
+	var cell_m := 1.35 if course.theme == "realistic" else 2.0
+	var cols := clampi(int(size_x / cell_m), 130, 225)
+	var rows := clampi(int(size_z / cell_m), 130, 285)
 	var vert_count := (cols + 1) * (rows + 1)
 
 	var verts := PackedVector3Array()
@@ -283,7 +289,7 @@ func _build_terrain(course: CourseData) -> void:
 			var x := lerpf(min_x, max_x, u)
 			var y := course.get_height_at(x, z)
 			verts[idx] = Vector3(x, y, z)
-			normals[idx] = course.get_normal_at(x, z, 0.65 if course.theme == "voxel" else 0.45)
+			normals[idx] = course.get_normal_at(x, z, 0.65 if course.theme == "voxel" else 0.40)
 			uvs[idx] = Vector2(u, v)
 			idx += 1
 
@@ -315,7 +321,7 @@ func _build_terrain(course: CourseData) -> void:
 	var mesh := ArrayMesh.new()
 	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
 
-	var splat_res := 512 if course.theme == "realistic" else 256
+	var splat_res := 768 if course.theme == "realistic" else 256
 	var splat_img := Image.create(splat_res, splat_res, false, Image.FORMAT_RGBA8)
 	for py in range(splat_res):
 		var v := (float(py) + 0.5) / float(splat_res)
@@ -361,8 +367,8 @@ func _build_water(course: CourseData) -> void:
 	var size_z := course.bounds_max_z - course.bounds_min_z
 	var plane := PlaneMesh.new()
 	plane.size = Vector2(size_x, size_z)
-	plane.subdivide_width = 56
-	plane.subdivide_depth = 56
+	plane.subdivide_width = 64
+	plane.subdivide_depth = 64
 
 	var mat := ShaderMaterial.new()
 	match course.theme:
@@ -372,6 +378,13 @@ func _build_water(course: CourseData) -> void:
 			mat.shader = WaterArcadeShader
 		_:
 			mat.shader = WaterRealisticShader
+			if course.mode != "naval_fleet":
+				# Natural calm parkland golf pond & creek water (emerald-slate depth + crisp reflections)
+				mat.set_shader_parameter("shallow_color", Color(0.06, 0.23, 0.19))
+				mat.set_shader_parameter("mid_color", Color(0.028, 0.12, 0.13))
+				mat.set_shader_parameter("deep_color", Color(0.012, 0.048, 0.065))
+				mat.set_shader_parameter("wave_speed", 0.50)
+				mat.set_shader_parameter("wave_height", 0.028)
 
 	water_mesh_instance = MeshInstance3D.new()
 	water_mesh_instance.name = "Water"
@@ -533,13 +546,13 @@ func _build_pin_and_cup(course: CourseData) -> void:
 
 func _build_tee_markers(course: CourseData) -> void:
 	var tee_pos := course.get_tee_position_3d()
-	var mat_gold := StandardMaterial3D.new()
+	var mat_active := StandardMaterial3D.new()
 	if course.has_tee_sets():
-		mat_gold.albedo_color = course.get_active_tee_color()
+		mat_active.albedo_color = course.get_active_tee_color()
 	else:
-		mat_gold.albedo_color = Color(0.98, 0.22, 0.20) if course.theme == "arcade" else Color(0.92, 0.76, 0.24)
-	mat_gold.metallic = 0.35
-	mat_gold.roughness = 0.32
+		mat_active.albedo_color = Color(0.98, 0.22, 0.20) if course.theme == "arcade" else Color(0.92, 0.76, 0.24)
+	mat_active.metallic = 0.38
+	mat_active.roughness = 0.28
 
 	var marker_mesh: Mesh
 	if course.theme == "voxel":
@@ -558,9 +571,353 @@ func _build_tee_markers(course: CourseData) -> void:
 		var my: float = course.get_height_at(mx, mz) + 0.14
 		var m := MeshInstance3D.new()
 		m.mesh = marker_mesh
-		m.material_override = mat_gold
+		m.material_override = mat_active
 		m.position = Vector3(mx, my, mz)
 		_hole_container.add_child(m)
+
+	# Also render the other real Blue / White / Red tee boxes ahead or behind along the tee chute!
+	if course.theme == "realistic" and course.has_tee_sets():
+		var tpos_map: Dictionary = course.active_hole.get("tee_positions", {})
+		var active_id: String = course.get_active_tee_id()
+		var display_tees: Array = [
+			{ "id": "blue", "col": Color(0.10, 0.36, 0.84) },
+			{ "id": "white", "col": Color(0.94, 0.95, 0.96) },
+			{ "id": "red", "col": Color(0.84, 0.14, 0.16) },
+		]
+		for dt_item in display_tees:
+			var dt: Dictionary = dt_item
+			var tid: String = str(dt["id"])
+			if tid == active_id or not tpos_map.has(tid):
+				continue
+			var tp_arr: Array = tpos_map[tid]
+			var tx: float = float(tp_arr[0])
+			var tz: float = float(tp_arr[1])
+			if Vector2(tx - tee_pos.x, tz - tee_pos.z).length() < 4.0:
+				continue
+			var tm_mat := StandardMaterial3D.new()
+			tm_mat.albedo_color = dt["col"]
+			tm_mat.metallic = 0.25
+			tm_mat.roughness = 0.35
+			for side: float in [-1.0, 1.0]:
+				var mx: float = tx + side * 2.8
+				var mz: float = tz
+				var my: float = course.get_height_at(mx, mz) + 0.11
+				var m := MeshInstance3D.new()
+				m.mesh = marker_mesh
+				m.scale = Vector3.ONE * 0.82
+				m.material_override = tm_mat
+				m.position = Vector3(mx, my, mz)
+				_hole_container.add_child(m)
+
+
+func _build_tee_architecture(course: CourseData) -> void:
+	## Championship Granite Ridge tee-box landmarks (visible right at address!):
+	## - Carved Niagara Escarpment granite hole sign monument with Ruby plaque (Hole #, Par, Yds)
+	## - Weathered cedar & cast-iron tee bench
+	## - Classic cast-iron golf ball washer post
+	if course.theme != "realistic" or course.mode != "stroke_play":
+		return
+
+	var tee_pos := course.get_tee_position_3d()
+	var hole_num: int = int(course.active_hole.get("hole_number", 1))
+	var hole_par: int = int(course.active_hole.get("par", 4))
+	var hole_yd: int = course.get_hole_yardage(course.active_hole_index)
+	var hole_name: String = str(course.active_hole.get("name", ""))
+
+	var rock_mat := ShaderMaterial.new()
+	rock_mat.shader = RockRealisticShader
+	rock_mat.set_shader_parameter("water_level", course.water_level)
+	rock_mat.set_shader_parameter("has_water", 1.0 if not course.water_hazards.is_empty() else 0.0)
+
+	var wood_mat := StandardMaterial3D.new()
+	wood_mat.albedo_color = Color(0.32, 0.22, 0.14)
+	wood_mat.roughness = 0.82
+
+	var iron_mat := StandardMaterial3D.new()
+	iron_mat.albedo_color = Color(0.11, 0.12, 0.13)
+	iron_mat.metallic = 0.65
+	iron_mat.roughness = 0.36
+
+	var plaque_mat := StandardMaterial3D.new()
+	plaque_mat.albedo_color = Color(0.38, 0.07, 0.09) if course.biome == "escarpment" else Color(0.10, 0.20, 0.14)
+	plaque_mat.metallic = 0.35
+	plaque_mat.roughness = 0.32
+
+	var brass_mat := StandardMaterial3D.new()
+	brass_mat.albedo_color = Color(0.82, 0.68, 0.30)
+	brass_mat.metallic = 0.82
+	brass_mat.roughness = 0.28
+
+	# 1. Carved Granite Hole Monument Sign on the left side of the tee box
+	var sign_x: float = tee_pos.x - 6.4
+	var sign_z: float = tee_pos.z - 2.6
+	var sign_y: float = course.get_height_at(sign_x, sign_z)
+	var mon_root := Node3D.new()
+	mon_root.position = Vector3(sign_x, sign_y, sign_z)
+	mon_root.rotation.y = deg_to_rad(28.0)
+	_hole_container.add_child(mon_root)
+
+	# Stacked granite pedestal base + sculpted upright stone stele
+	var ped_mesh := BoxMesh.new()
+	ped_mesh.size = Vector3(1.55, 0.42, 0.72)
+	var ped := MeshInstance3D.new()
+	ped.mesh = ped_mesh
+	ped.material_override = rock_mat
+	ped.position = Vector3(0.0, 0.18, 0.0)
+	mon_root.add_child(ped)
+
+	var stele_mesh := BoxMesh.new()
+	stele_mesh.size = Vector3(1.25, 1.38, 0.44)
+	var stele := MeshInstance3D.new()
+	stele.mesh = stele_mesh
+	stele.material_override = rock_mat
+	stele.position = Vector3(0.0, 0.98, 0.0)
+	mon_root.add_child(stele)
+
+	var cap_mesh := BoxMesh.new()
+	cap_mesh.size = Vector3(1.38, 0.14, 0.54)
+	var cap := MeshInstance3D.new()
+	cap.mesh = cap_mesh
+	cap.material_override = rock_mat
+	cap.position = Vector3(0.0, 1.70, 0.0)
+	mon_root.add_child(cap)
+
+	# Inset brass-bordered Ruby plaque facing the tee
+	var border_mesh := BoxMesh.new()
+	border_mesh.size = Vector3(1.06, 0.88, 0.04)
+	var border := MeshInstance3D.new()
+	border.mesh = border_mesh
+	border.material_override = brass_mat
+	border.position = Vector3(0.0, 1.06, 0.22)
+	mon_root.add_child(border)
+
+	var face_mesh := BoxMesh.new()
+	face_mesh.size = Vector3(0.98, 0.80, 0.05)
+	var face := MeshInstance3D.new()
+	face.mesh = face_mesh
+	face.material_override = plaque_mat
+	face.position = Vector3(0.0, 1.06, 0.23)
+	mon_root.add_child(face)
+
+	var sign_lbl := Label3D.new()
+	sign_lbl.text = "HOLE %d\nPAR %d • %d YDS\n%s" % [hole_num, hole_par, hole_yd, hole_name.to_upper()]
+	sign_lbl.font_size = 38
+	sign_lbl.pixel_size = 0.0046
+	sign_lbl.modulate = Color(0.98, 0.94, 0.80)
+	sign_lbl.outline_modulate = Color(0.05, 0.04, 0.04)
+	sign_lbl.outline_size = 6
+	sign_lbl.position = Vector3(0.0, 1.08, 0.265)
+	mon_root.add_child(sign_lbl)
+
+	# 2. Classic Cedar & Cast-Iron Golf Bench on the right side of the tee
+	var bx: float = tee_pos.x + 6.8
+	var bz: float = tee_pos.z - 1.2
+	var by: float = course.get_height_at(bx, bz)
+	var bench := Node3D.new()
+	bench.position = Vector3(bx, by, bz)
+	bench.rotation.y = deg_to_rad(-72.0)
+	_hole_container.add_child(bench)
+
+	var slat_mesh := BoxMesh.new()
+	slat_mesh.size = Vector3(1.85, 0.06, 0.14)
+	for s_i in range(3):
+		var seat := MeshInstance3D.new()
+		seat.mesh = slat_mesh
+		seat.material_override = wood_mat
+		seat.position = Vector3(0.0, 0.46, -0.15 + float(s_i) * 0.16)
+		bench.add_child(seat)
+	for b_i in range(2):
+		var back := MeshInstance3D.new()
+		back.mesh = slat_mesh
+		back.material_override = wood_mat
+		back.position = Vector3(0.0, 0.72 + float(b_i) * 0.18, -0.26)
+		back.rotation.x = deg_to_rad(-14.0)
+		bench.add_child(back)
+	var leg_mesh := BoxMesh.new()
+	leg_mesh.size = Vector3(0.08, 0.46, 0.46)
+	for lx: float in [-0.74, 0.74]:
+		var leg := MeshInstance3D.new()
+		leg.mesh = leg_mesh
+		leg.material_override = iron_mat
+		leg.position = Vector3(lx, 0.23, 0.0)
+		bench.add_child(leg)
+
+	# 3. Classic Cast-Iron Ball Washer Post beside the bench
+	var wx: float = tee_pos.x + 6.6
+	var wz: float = tee_pos.z - 3.6
+	var wy: float = course.get_height_at(wx, wz)
+	var washer := Node3D.new()
+	washer.position = Vector3(wx, wy, wz)
+	_hole_container.add_child(washer)
+
+	var post_m := CylinderMesh.new()
+	post_m.top_radius = 0.045
+	post_m.bottom_radius = 0.055
+	post_m.height = 1.05
+	var w_post := MeshInstance3D.new()
+	w_post.mesh = post_m
+	w_post.material_override = iron_mat
+	w_post.position = Vector3(0.0, 0.52, 0.0)
+	washer.add_child(w_post)
+
+	var box_m := BoxMesh.new()
+	box_m.size = Vector3(0.22, 0.30, 0.22)
+	var w_box := MeshInstance3D.new()
+	w_box.mesh = box_m
+	w_box.material_override = plaque_mat
+	w_box.position = Vector3(0.0, 1.12, 0.0)
+	washer.add_child(w_box)
+
+
+func _build_cart_path_and_bridges(course: CourseData) -> void:
+	## Winding paved asphalt cart path hugging the outer rough side of every realistic stroke-play hole,
+	## plus timber-planked bridges with cedar railings whenever the hole or path crosses water!
+	if course.theme != "realistic" or course.mode != "stroke_play":
+		return
+
+	var tee2d: Vector2 = course.tee_pos_2d
+	var pin2d: Vector2 = course.pin_pos_2d
+	var path_pts: Array[Vector2] = []
+
+	# Choose left or right side of fairway with fewer water hazards for a natural cart path side
+	var side_sign: float = 1.0
+	var left_w: int = 0
+	var right_w: int = 0
+	for wh_item in course.water_hazards:
+		var wh: Dictionary = wh_item
+		var c_arr: Array = wh.get("center", [0.0, 0.0])
+		if float(c_arr[0]) < 0.0:
+			left_w += 1
+		else:
+			right_w += 1
+	if right_w > left_w:
+		side_sign = -1.0
+
+	# Build control points from beside the tee box, along the fairway rough shoulder, around the green
+	path_pts.append(Vector2(tee2d.x + side_sign * 9.5, tee2d.y + 4.0))
+	path_pts.append(Vector2(tee2d.x + side_sign * 10.5, tee2d.y - 12.0))
+	for fw_item in course.fairway_path:
+		var fd: Dictionary = fw_item
+		var fx: float = float(fd.get("x", 0.0))
+		var fz: float = float(fd.get("z", -100.0))
+		var fw_w: float = float(fd.get("width", 18.0))
+		var cand := Vector2(fx + side_sign * (fw_w + 5.8), fz)
+		if cand.y < tee2d.y - 16.0:
+			path_pts.append(cand)
+	path_pts.append(Vector2(pin2d.x + side_sign * (course.green_radius.x + 8.5), pin2d.y + 4.0))
+	path_pts.append(Vector2(pin2d.x + side_sign * (course.green_radius.x + 7.5), pin2d.y - 14.0))
+
+	# Densify cart path with smooth Catmull-like midpoint subdivision
+	var dense: Array[Vector2] = []
+	for i in range(path_pts.size() - 1):
+		var a: Vector2 = path_pts[i]
+		var b: Vector2 = path_pts[i + 1]
+		var seg_len: float = a.distance_to(b)
+		var steps: int = clampi(int(seg_len / 5.5), 2, 24)
+		for s in range(steps):
+			var u: float = float(s) / float(steps)
+			dense.append(a.lerp(b, u))
+	dense.append(path_pts[path_pts.size() - 1])
+
+	if dense.size() < 2:
+		return
+
+	var half_w: float = 1.35
+	var verts := PackedVector3Array()
+	var norms := PackedVector3Array()
+	var uvs := PackedVector2Array()
+	var indices := PackedInt32Array()
+
+	var has_water: bool = not course.water_hazards.is_empty()
+	var bridge_starts: Array[int] = []
+	var in_water: bool = false
+	var dist_acc: float = 0.0
+
+	for i in range(dense.size()):
+		var p: Vector2 = dense[i]
+		var fwd: Vector2
+		if i == 0:
+			fwd = (dense[1] - dense[0]).normalized()
+		elif i == dense.size() - 1:
+			fwd = (dense[i] - dense[i - 1]).normalized()
+		else:
+			fwd = (dense[i + 1] - dense[i - 1]).normalized()
+			dist_acc += dense[i].distance_to(dense[i - 1])
+		var right := Vector2(-fwd.y, fwd.x)
+
+		var pl := p - right * half_w
+		var pr := p + right * half_w
+		var h_c: float = course.get_height_at(p.x, p.y)
+		var over_w: bool = has_water and h_c < course.water_level + 0.35
+		if over_w and not in_water:
+			bridge_starts.append(i)
+			in_water = true
+		elif not over_w:
+			in_water = false
+
+		var yl: float = maxf(course.get_height_at(pl.x, pl.y), course.water_level + 0.48) if has_water else course.get_height_at(pl.x, pl.y)
+		var yr: float = maxf(course.get_height_at(pr.x, pr.y), course.water_level + 0.48) if has_water else course.get_height_at(pr.x, pr.y)
+		verts.append(Vector3(pl.x, yl + 0.06, pl.y))
+		verts.append(Vector3(pr.x, yr + 0.06, pr.y))
+		norms.append(course.get_normal_at(pl.x, pl.y, 0.5))
+		norms.append(course.get_normal_at(pr.x, pr.y, 0.5))
+		uvs.append(Vector2(0.0, dist_acc * 0.25))
+		uvs.append(Vector2(1.0, dist_acc * 0.25))
+
+	for i in range(dense.size() - 1):
+		var a0: int = i * 2
+		var a1: int = a0 + 1
+		var b0: int = (i + 1) * 2
+		var b1: int = b0 + 1
+		# CW winding viewed from +Y up
+		indices.append(a0)
+		indices.append(a1)
+		indices.append(b1)
+		indices.append(a0)
+		indices.append(b1)
+		indices.append(b0)
+
+	var arrays: Array = []
+	arrays.resize(Mesh.ARRAY_MAX)
+	arrays[Mesh.ARRAY_VERTEX] = verts
+	arrays[Mesh.ARRAY_NORMAL] = norms
+	arrays[Mesh.ARRAY_TEX_UV] = uvs
+	arrays[Mesh.ARRAY_INDEX] = indices
+	var path_mesh := ArrayMesh.new()
+	path_mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
+
+	var path_mat := StandardMaterial3D.new()
+	path_mat.albedo_color = Color(0.42, 0.41, 0.39)
+	path_mat.roughness = 0.90
+	path_mat.metallic = 0.02
+
+	var path_inst := MeshInstance3D.new()
+	path_inst.name = "CartPath"
+	path_inst.mesh = path_mesh
+	path_inst.material_override = path_mat
+	path_inst.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_hole_container.add_child(path_inst)
+
+	# Build rustic cedar-timber railings on any water-crossing bridge segments!
+	if has_water and not bridge_starts.is_empty():
+		var rail_mat := StandardMaterial3D.new()
+		rail_mat.albedo_color = Color(0.36, 0.25, 0.16)
+		rail_mat.roughness = 0.85
+		var post_m := BoxMesh.new()
+		post_m.size = Vector3(0.14, 1.05, 0.14)
+		for i in range(0, dense.size(), 2):
+			var p: Vector2 = dense[i]
+			if course.get_height_at(p.x, p.y) >= course.water_level + 0.35:
+				continue
+			var fwd: Vector2 = (dense[mini(i + 1, dense.size() - 1)] - dense[maxi(i - 1, 0)]).normalized()
+			var right := Vector2(-fwd.y, fwd.x)
+			for side: float in [-1.0, 1.0]:
+				var pp := p + right * (side * (half_w + 0.08))
+				var post := MeshInstance3D.new()
+				post.mesh = post_m
+				post.material_override = rail_mat
+				post.position = Vector3(pp.x, course.water_level + 0.98, pp.y)
+				_hole_container.add_child(post)
 
 
 func _build_yardage_stakes(course: CourseData) -> void:
@@ -611,7 +968,7 @@ func _find_fairway_point_at_pin_dist(course: CourseData, target_m: float) -> Vec
 		var a := Vector2(float(a_d["x"]), float(a_d["z"]))
 		var b := Vector2(float(b_d["x"]), float(b_d["z"]))
 		for s in range(11):
-			var p := a.lerp(b, float(s) / 10.0)
+			var p: Vector2 = a.lerp(b, float(s) / 10.0)
 			var err := absf(p.distance_to(pin) - target_m)
 			if err < best_err:
 				best_err = err
@@ -622,6 +979,8 @@ func _find_fairway_point_at_pin_dist(course: CourseData, target_m: float) -> Vec
 func _build_forest(course: CourseData) -> void:
 	var pines: Array = []
 	var oaks: Array = []
+	var maples: Array = []
+	var birches: Array = []
 	var voxel_trees: Array = []
 	var mushrooms: Array = []
 	var lollipops: Array = []
@@ -629,6 +988,8 @@ func _build_forest(course: CourseData) -> void:
 	for t in course.tree_colliders:
 		match str(t.get("kind", "pine")):
 			"oak": oaks.append(t)
+			"maple": maples.append(t)
+			"birch": birches.append(t)
 			"voxel_tree": voxel_trees.append(t)
 			"mushroom": mushrooms.append(t)
 			"lollipop": lollipops.append(t)
@@ -636,6 +997,8 @@ func _build_forest(course: CourseData) -> void:
 
 	if not pines.is_empty(): _add_pine_multimeshes(pines)
 	if not oaks.is_empty(): _add_oak_multimeshes(oaks)
+	if not maples.is_empty(): _add_maple_multimeshes(maples)
+	if not birches.is_empty(): _add_birch_multimeshes(birches)
 	if not voxel_trees.is_empty(): _add_voxel_tree_multimeshes(voxel_trees)
 	if not mushrooms.is_empty(): _add_mushroom_multimeshes(mushrooms)
 	if not lollipops.is_empty(): _add_arcade_lollipop_multimeshes(lollipops)
@@ -935,13 +1298,510 @@ func _add_oak_multimeshes(oaks: Array) -> void:
 	_hole_container.add_child(crown_inst)
 
 
+func _add_maple_multimeshes(maples: Array) -> void:
+	## Broad-crowned Canadian Sugar Maples with lush emerald foliage & subtle Ruby-Course crimson accents!
+	var count: int = maples.size()
+	var trunk_mesh := CylinderMesh.new()
+	trunk_mesh.top_radius = 0.20
+	trunk_mesh.bottom_radius = 0.44
+	trunk_mesh.height = 5.0
+	trunk_mesh.radial_segments = 10
+
+	var limb_mesh := CylinderMesh.new()
+	limb_mesh.top_radius = 0.09
+	limb_mesh.bottom_radius = 0.19
+	limb_mesh.height = 3.4
+	limb_mesh.radial_segments = 7
+
+	var cluster_mesh := _make_organic_foliage_cluster_mesh(2.35, 73)
+
+	var trunk_mm := MultiMesh.new()
+	trunk_mm.transform_format = MultiMesh.TRANSFORM_3D
+	trunk_mm.mesh = trunk_mesh
+	trunk_mm.instance_count = count
+
+	var limb_mm := MultiMesh.new()
+	limb_mm.transform_format = MultiMesh.TRANSFORM_3D
+	limb_mm.mesh = limb_mesh
+	limb_mm.instance_count = count * 3
+
+	var crown_offsets: Array[Vector3] = [
+		Vector3(0.0, 8.2, 0.0),
+		Vector3(2.1, 6.7, 0.8),
+		Vector3(-2.0, 6.8, 1.0),
+		Vector3(0.7, 6.5, -2.1),
+		Vector3(-1.7, 7.5, -1.3),
+		Vector3(1.6, 7.8, -0.8),
+		Vector3(0.0, 9.6, 0.2),
+	]
+	var crown_scales: PackedFloat32Array = [1.22, 0.96, 0.94, 0.98, 0.90, 0.92, 0.84]
+
+	var crown_mm := MultiMesh.new()
+	crown_mm.transform_format = MultiMesh.TRANSFORM_3D
+	crown_mm.use_colors = true
+	crown_mm.mesh = cluster_mesh
+	crown_mm.instance_count = count * crown_offsets.size()
+
+	for i in range(count):
+		var t: Dictionary = maples[i]
+		var pos: Vector3 = t["pos"]
+		var sc: float = float(t["scale"])
+		var rot: float = float(t["rotation"])
+		var tint: float = float(t["tint"])
+		var base_b := Basis(Vector3.UP, rot).scaled(Vector3.ONE * sc)
+		trunk_mm.set_instance_transform(i, Transform3D(base_b, pos + Vector3(0.0, 2.3 * sc, 0.0)))
+
+		for l_i in range(3):
+			var l_ang: float = rot + float(l_i) * (TAU / 3.0) + 0.25
+			var l_basis := (Basis(Vector3.UP, l_ang) * Basis(Vector3.RIGHT, 0.48)).scaled(Vector3.ONE * sc)
+			var l_off := Vector3(sin(l_ang) * 0.72 * sc, 4.6 * sc, cos(l_ang) * 0.72 * sc)
+			limb_mm.set_instance_transform(i * 3 + l_i, Transform3D(l_basis, pos + l_off))
+
+		# Lush Ontario emerald maples with ~20% warm crimson/russet Ruby-Course accent maples!
+		var base_col := Color(0.12, 0.27, 0.09)
+		if i % 7 == 0:
+			base_col = Color(0.46, 0.14, 0.09) # Subtle Ruby crimson maple accent
+		elif i % 5 == 0:
+			base_col = Color(0.34, 0.28, 0.09) # Sunlit golden-olive sugar maple
+		elif i % 3 == 0:
+			base_col = Color(0.16, 0.31, 0.10) # Bright summer maple green
+
+		for c_i in range(crown_offsets.size()):
+			var idx: int = i * crown_offsets.size() + c_i
+			var c_sc: float = crown_scales[c_i] * sc
+			var c_b := Basis(Vector3.UP, rot + float(c_i) * 0.95).scaled(Vector3.ONE * c_sc)
+			var c_pos: Vector3 = pos + (Basis(Vector3.UP, rot) * crown_offsets[c_i]) * sc
+			crown_mm.set_instance_transform(idx, Transform3D(c_b, c_pos))
+			var shade: float = lerpf(0.80, 1.15, float(c_i) / float(crown_offsets.size()))
+			crown_mm.set_instance_color(idx, Color(
+				clampf(base_col.r * tint * shade, 0.0, 1.0),
+				clampf(base_col.g * tint * shade, 0.0, 1.0),
+				clampf(base_col.b * tint * shade, 0.0, 1.0)
+			))
+
+	var bark_mat := _make_bark_material()
+	var trunk_inst := MultiMeshInstance3D.new()
+	trunk_inst.multimesh = trunk_mm
+	trunk_inst.material_override = bark_mat
+	_hole_container.add_child(trunk_inst)
+
+	var limb_inst := MultiMeshInstance3D.new()
+	limb_inst.multimesh = limb_mm
+	limb_inst.material_override = bark_mat
+	_hole_container.add_child(limb_inst)
+
+	var crown_inst := MultiMeshInstance3D.new()
+	crown_inst.multimesh = crown_mm
+	crown_inst.material_override = _make_foliage_material(0.16, 2.3, 0.45)
+	_hole_container.add_child(crown_inst)
+
+
+func _add_birch_multimeshes(birches: Array) -> void:
+	## Iconic Ontario Silver Birches: slender papery-white trunks with dark horizontal lenticels
+	## and airy sunlit green-gold foliage crowns!
+	var count: int = birches.size()
+	var trunk_mesh := CylinderMesh.new()
+	trunk_mesh.top_radius = 0.11
+	trunk_mesh.bottom_radius = 0.24
+	trunk_mesh.height = 6.8
+	trunk_mesh.radial_segments = 10
+
+	var cluster_mesh := _make_organic_foliage_cluster_mesh(1.85, 91)
+
+	var trunk_mm := MultiMesh.new()
+	trunk_mm.transform_format = MultiMesh.TRANSFORM_3D
+	trunk_mm.mesh = trunk_mesh
+	trunk_mm.instance_count = count
+
+	var crown_offsets: Array[Vector3] = [
+		Vector3(0.0, 7.6, 0.0),
+		Vector3(1.4, 6.2, 0.6),
+		Vector3(-1.3, 6.5, -0.7),
+		Vector3(0.5, 9.2, -0.4),
+		Vector3(-0.7, 8.6, 0.8),
+	]
+	var crown_scales: PackedFloat32Array = [1.05, 0.86, 0.88, 0.82, 0.78]
+
+	var crown_mm := MultiMesh.new()
+	crown_mm.transform_format = MultiMesh.TRANSFORM_3D
+	crown_mm.use_colors = true
+	crown_mm.mesh = cluster_mesh
+	crown_mm.instance_count = count * crown_offsets.size()
+
+	for i in range(count):
+		var t: Dictionary = birches[i]
+		var pos: Vector3 = t["pos"]
+		var sc: float = float(t["scale"])
+		var rot: float = float(t["rotation"])
+		var tint: float = float(t["tint"])
+		var lean_x: float = sin(float(i) * 4.3) * 0.06
+		var lean_z: float = cos(float(i) * 3.1) * 0.06
+		var base_b := Basis.from_euler(Vector3(lean_x, rot, lean_z)).scaled(Vector3.ONE * sc)
+		trunk_mm.set_instance_transform(i, Transform3D(base_b, pos + Vector3(0.0, 3.2 * sc, 0.0)))
+
+		var base_col := Color(0.22, 0.36, 0.12) if (i % 3 != 0) else Color(0.36, 0.38, 0.11)
+		for c_i in range(crown_offsets.size()):
+			var idx: int = i * crown_offsets.size() + c_i
+			var c_sc: float = crown_scales[c_i] * sc
+			var c_b := Basis(Vector3.UP, rot + float(c_i) * 1.2).scaled(Vector3.ONE * c_sc)
+			var c_pos: Vector3 = pos + (base_b * crown_offsets[c_i])
+			crown_mm.set_instance_transform(idx, Transform3D(c_b, c_pos))
+			var shade: float = lerpf(0.84, 1.16, float(c_i) / float(crown_offsets.size()))
+			crown_mm.set_instance_color(idx, Color(
+				clampf(base_col.r * tint * shade, 0.0, 1.0),
+				clampf(base_col.g * tint * shade, 0.0, 1.0),
+				clampf(base_col.b * tint * shade, 0.0, 1.0)
+			))
+
+	var birch_bark := ShaderMaterial.new()
+	birch_bark.shader = BarkRealisticShader
+	birch_bark.set_shader_parameter("bark_light", Color(0.86, 0.84, 0.79))
+	birch_bark.set_shader_parameter("bark_dark", Color(0.16, 0.15, 0.14))
+	birch_bark.set_shader_parameter("moss_color", Color(0.18, 0.24, 0.12))
+	birch_bark.set_shader_parameter("horizontal_bands", 1.0)
+
+	var trunk_inst := MultiMeshInstance3D.new()
+	trunk_inst.multimesh = trunk_mm
+	trunk_inst.material_override = birch_bark
+	_hole_container.add_child(trunk_inst)
+
+	var crown_inst := MultiMeshInstance3D.new()
+	crown_inst.multimesh = crown_mm
+	crown_inst.material_override = _make_foliage_material(0.20, 2.8, 0.52)
+	_hole_container.add_child(crown_inst)
+
+
+func _build_understory_shrubs(course: CourseData) -> void:
+	## Low woodland shrubs & cedar bushes tucked along the forest floor and treeline edges
+	## so tree corridors feel dense and grounded instead of bare trunks on grass!
+	if course.theme != "realistic" or course.tree_colliders.is_empty():
+		return
+
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 6103 + course.active_hole_index * 53
+	var spots: Array = []
+
+	for t_item in course.tree_colliders:
+		var t: Dictionary = t_item
+		var tp: Vector3 = t["pos"]
+		# Place 1-2 low shrubs around ~60% of forest trees
+		if rng.randf() > 0.62:
+			continue
+		var ang: float = rng.randf() * TAU
+		var d: float = rng.randf_range(1.4, 3.8)
+		var sx: float = tp.x + cos(ang) * d
+		var sz: float = tp.z + sin(ang) * d
+		if course.get_surface_at(sx, sz) != CourseDataScript.Surface.ROUGH:
+			continue
+		var sy: float = course.get_height_at(sx, sz)
+		if not course.water_hazards.is_empty() and sy < course.water_level + 0.5:
+			continue
+		spots.append({
+			"pos": Vector3(sx, sy, sz),
+			"sc": rng.randf_range(0.55, 1.25),
+			"rot": rng.randf() * TAU,
+			"warm": rng.randf() < 0.22,
+		})
+
+	if spots.is_empty():
+		return
+
+	var bush_mesh := _make_organic_foliage_cluster_mesh(1.15, 113)
+	var mm := MultiMesh.new()
+	mm.transform_format = MultiMesh.TRANSFORM_3D
+	mm.use_colors = true
+	mm.mesh = bush_mesh
+	mm.instance_count = spots.size()
+
+	for i in range(spots.size()):
+		var sd: Dictionary = spots[i]
+		var pos: Vector3 = sd["pos"]
+		var sc: float = float(sd["sc"])
+		var rot: float = float(sd["rot"])
+		var b := Basis(Vector3.UP, rot).scaled(Vector3(sc * 1.35, sc * 0.72, sc * 1.25))
+		mm.set_instance_transform(i, Transform3D(b, pos + Vector3(0.0, 0.35 * sc, 0.0)))
+		var c: Color = Color(0.24, 0.27, 0.10) if bool(sd["warm"]) else Color(0.11, 0.22, 0.09)
+		var tint: float = rng.randf_range(0.82, 1.18)
+		mm.set_instance_color(i, Color(clampf(c.r * tint, 0.0, 1.0), clampf(c.g * tint, 0.0, 1.0), clampf(c.b * tint, 0.0, 1.0)))
+
+	var inst := MultiMeshInstance3D.new()
+	inst.name = "UnderstoryShrubs"
+	inst.multimesh = mm
+	inst.material_override = _make_foliage_material(0.10, 3.2, 0.34)
+	inst.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_hole_container.add_child(inst)
+
+
+func _make_sculpted_boulder_mesh(seed_val: int) -> ArrayMesh:
+	## Angular faceted Niagara Escarpment limestone / granite boulder mesh.
+	var rings: int = 6
+	var segs: int = 10
+	var verts := PackedVector3Array()
+	var norms := PackedVector3Array()
+	var uvs := PackedVector2Array()
+	var indices := PackedInt32Array()
+
+	for r in range(rings + 1):
+		var v: float = float(r) / float(rings)
+		var phi: float = v * PI
+		var sp: float = sin(phi)
+		var cp: float = cos(phi)
+		for s in range(segs + 1):
+			var u: float = float(s) / float(segs)
+			var theta: float = u * TAU
+			var dx: float = sp * cos(theta)
+			var dy: float = cp
+			var dz: float = sp * sin(theta)
+			var crag: float = 1.0 + 0.22 * sin(theta * 3.0 + float(seed_val)) * cos(phi * 2.0) \
+				+ 0.14 * cos(theta * 5.0 - phi * 3.0 + float(seed_val) * 1.4)
+			# Slightly flattened stratified escarpment limestone slab proportion
+			var pos := Vector3(dx * 1.35 * crag, dy * 0.78 * crag, dz * 1.15 * crag)
+			verts.append(pos)
+			norms.append(Vector3(dx, dy * 1.25, dz).normalized())
+			uvs.append(Vector2(u, v))
+
+	var stride: int = segs + 1
+	for r in range(rings):
+		for s in range(segs):
+			var i00: int = r * stride + s
+			var i10: int = i00 + 1
+			var i01: int = (r + 1) * stride + s
+			var i11: int = i01 + 1
+			indices.append(i00)
+			indices.append(i01)
+			indices.append(i11)
+			indices.append(i00)
+			indices.append(i11)
+			indices.append(i10)
+
+	var arrays: Array = []
+	arrays.resize(Mesh.ARRAY_MAX)
+	arrays[Mesh.ARRAY_VERTEX] = verts
+	arrays[Mesh.ARRAY_NORMAL] = norms
+	arrays[Mesh.ARRAY_TEX_UV] = uvs
+	arrays[Mesh.ARRAY_INDEX] = indices
+	var m := ArrayMesh.new()
+	m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
+	return m
+
+
+func _build_escarpment_boulders(course: CourseData) -> void:
+	## Sculpted mossy granite & limestone boulders lining pond shorelines (rip-rap),
+	## steep escarpment ridge slopes, and framing tee boxes & greens!
+	if course.theme != "realistic" or course.mode != "stroke_play":
+		return
+
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 7411 + course.active_hole_index * 89
+	var rocks: Array = []
+	var is_escarpment: bool = (course.biome == "escarpment")
+
+	# 1. Decorative mossy granite boulders beside the tee monument
+	var tee_pos := course.get_tee_position_3d()
+	for offset_v: Vector2 in [Vector2(-7.8, -1.8), Vector2(-5.4, -3.5), Vector2(8.0, -2.5)]:
+		var rx: float = tee_pos.x + offset_v.x
+		var rz: float = tee_pos.z + offset_v.y
+		var ry: float = course.get_height_at(rx, rz)
+		rocks.append({ "pos": Vector3(rx, ry - 0.12, rz), "sc": Vector3(rng.randf_range(0.65, 1.15), rng.randf_range(0.45, 0.85), rng.randf_range(0.65, 1.10)), "rot": rng.randf() * TAU })
+
+	# 2. Natural stone rip-rap boulders framing pond & creek shorelines!
+	for wh_item in course.water_hazards:
+		var wh: Dictionary = wh_item
+		var c_arr: Array = wh.get("center", [0.0, 0.0])
+		var wcx: float = float(c_arr[0])
+		var wcz: float = float(c_arr[1])
+		var wrx: float = float(wh.get("radius_x", 18.0))
+		var wrz: float = float(wh.get("radius_z", 18.0))
+		var wrot: float = deg_to_rad(float(wh.get("rotation_deg", 0.0)))
+		var cr: float = cos(wrot)
+		var sr: float = sin(wrot)
+		var perim_cnt: int = clampi(int((wrx + wrz) * (0.95 if is_escarpment else 0.55)), 12, 42)
+		for _k in range(perim_cnt):
+			var a: float = rng.randf() * TAU
+			var rad_m: float = rng.randf_range(0.96, 1.12)
+			var lx: float = cos(a) * wrx * rad_m
+			var lz: float = sin(a) * wrz * rad_m
+			var wx: float = wcx + lx * cr - lz * sr
+			var wz: float = wcz + lx * sr + lz * cr
+			if course.get_surface_at(wx, wz) in [CourseDataScript.Surface.FAIRWAY, CourseDataScript.Surface.GREEN, CourseDataScript.Surface.TEE]:
+				continue
+			var wy: float = course.get_height_at(wx, wz)
+			if wy < course.water_level - 0.55 or wy > course.water_level + 1.65:
+				continue
+			rocks.append({
+				"pos": Vector3(wx, wy - 0.14, wz),
+				"sc": Vector3(rng.randf_range(0.55, 1.35), rng.randf_range(0.40, 0.92), rng.randf_range(0.55, 1.30)),
+				"rot": rng.randf() * TAU,
+			})
+
+	# 3. Exposed Niagara Escarpment granite outcrops on steep hillside slopes!
+	var outcrop_attempts: int = 180 if is_escarpment else 65
+	for _i in range(outcrop_attempts):
+		var wx: float = rng.randf_range(course.bounds_min_x + 18.0, course.bounds_max_x - 18.0)
+		var wz: float = rng.randf_range(course.bounds_min_z + 18.0, course.bounds_max_z - 18.0)
+		if course.get_surface_at(wx, wz) != CourseDataScript.Surface.ROUGH:
+			continue
+		var n: Vector3 = course.get_normal_at(wx, wz, 0.6)
+		if n.y > (0.94 if is_escarpment else 0.89):
+			continue
+		var wy: float = course.get_height_at(wx, wz)
+		if not course.water_hazards.is_empty() and wy < course.water_level + 0.8:
+			continue
+		rocks.append({
+			"pos": Vector3(wx, wy - 0.30, wz),
+			"sc": Vector3(rng.randf_range(1.2, 3.1), rng.randf_range(0.75, 1.95), rng.randf_range(1.1, 2.8)),
+			"rot": rng.randf() * TAU,
+		})
+
+	if rocks.is_empty():
+		return
+
+	var rock_mesh := _make_sculpted_boulder_mesh(29)
+	var mm := MultiMesh.new()
+	mm.transform_format = MultiMesh.TRANSFORM_3D
+	mm.mesh = rock_mesh
+	mm.instance_count = rocks.size()
+	for i in range(rocks.size()):
+		var rd: Dictionary = rocks[i]
+		var b := Basis(Vector3.UP, float(rd["rot"])).scaled(rd["sc"] as Vector3)
+		mm.set_instance_transform(i, Transform3D(b, rd["pos"] as Vector3))
+
+	var rock_mat := ShaderMaterial.new()
+	rock_mat.shader = RockRealisticShader
+	rock_mat.set_shader_parameter("water_level", course.water_level)
+	rock_mat.set_shader_parameter("has_water", 1.0 if not course.water_hazards.is_empty() else 0.0)
+
+	var inst := MultiMeshInstance3D.new()
+	inst.name = "EscarpmentBoulders"
+	inst.multimesh = mm
+	inst.material_override = rock_mat
+	_hole_container.add_child(inst)
+
+
+func _build_pond_reeds(course: CourseData) -> void:
+	## Wind-swaying 3D shoreline cattails & tall marsh sedge blades ringing every golf pond & creek!
+	if course.theme != "realistic" or course.water_hazards.is_empty() or course.mode == "naval_fleet":
+		return
+
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 8317 + course.active_hole_index * 67
+	var reed_spots: Array[Vector3] = []
+
+	for wh_item in course.water_hazards:
+		var wh: Dictionary = wh_item
+		var c_arr: Array = wh.get("center", [0.0, 0.0])
+		var wcx: float = float(c_arr[0])
+		var wcz: float = float(c_arr[1])
+		var wrx: float = float(wh.get("radius_x", 18.0))
+		var wrz: float = float(wh.get("radius_z", 18.0))
+		var wrot: float = deg_to_rad(float(wh.get("rotation_deg", 0.0)))
+		var cr: float = cos(wrot)
+		var sr: float = sin(wrot)
+		var cnt: int = clampi(int((wrx + wrz) * 1.9), 28, 95)
+		for _k in range(cnt):
+			var a: float = rng.randf() * TAU
+			var rad_m: float = rng.randf_range(0.92, 1.10)
+			var lx: float = cos(a) * wrx * rad_m
+			var lz: float = sin(a) * wrz * rad_m
+			var wx: float = wcx + lx * cr - lz * sr
+			var wz: float = wcz + lx * sr + lz * cr
+			var surf: int = course.get_surface_at(wx, wz)
+			if surf in [CourseDataScript.Surface.FAIRWAY, CourseDataScript.Surface.GREEN, CourseDataScript.Surface.TEE]:
+				continue
+			var wy: float = course.get_height_at(wx, wz)
+			if wy < course.water_level - 0.55 or wy > course.water_level + 1.05:
+				continue
+			reed_spots.append(Vector3(wx, wy, wz))
+
+	if reed_spots.is_empty():
+		return
+
+	# Build slender 6-blade tall marsh sedge cluster + velvet brown cattail heads
+	var verts := PackedVector3Array()
+	var norms := PackedVector3Array()
+	var uvs := PackedVector2Array()
+	var indices := PackedInt32Array()
+	for b in range(6):
+		var ang: float = (float(b) / 6.0) * PI + float(b) * 0.42
+		var ox: float = cos(ang * 2.0) * 0.16
+		var oz: float = sin(ang * 2.0) * 0.16
+		var h: float = 1.05 + float(b % 3) * 0.28
+		var lean_x: float = cos(ang) * 0.22
+		var lean_z: float = sin(ang) * 0.22
+		var rx: float = -sin(ang) * 0.055
+		var rz: float = cos(ang) * 0.055
+		var bi: int = verts.size()
+		verts.append(Vector3(ox - rx, 0.0, oz - rz))
+		verts.append(Vector3(ox + rx, 0.0, oz + rz))
+		verts.append(Vector3(ox + lean_x, h, oz + lean_z))
+		for _j in range(3):
+			norms.append(Vector3(lean_x, 1.0, lean_z).normalized())
+		uvs.append(Vector2(0.0, 1.0))
+		uvs.append(Vector2(1.0, 1.0))
+		uvs.append(Vector2(0.5, 0.0))
+		indices.append(bi)
+		indices.append(bi + 1)
+		indices.append(bi + 2)
+
+	var arrays: Array = []
+	arrays.resize(Mesh.ARRAY_MAX)
+	arrays[Mesh.ARRAY_VERTEX] = verts
+	arrays[Mesh.ARRAY_NORMAL] = norms
+	arrays[Mesh.ARRAY_TEX_UV] = uvs
+	arrays[Mesh.ARRAY_INDEX] = indices
+	var reed_mesh := ArrayMesh.new()
+	reed_mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
+
+	var mm := MultiMesh.new()
+	mm.transform_format = MultiMesh.TRANSFORM_3D
+	mm.use_colors = true
+	mm.mesh = reed_mesh
+	mm.instance_count = reed_spots.size()
+
+	var cattail_mesh := CylinderMesh.new()
+	cattail_mesh.top_radius = 0.038
+	cattail_mesh.bottom_radius = 0.042
+	cattail_mesh.height = 0.26
+	cattail_mesh.radial_segments = 6
+	var cat_mm := MultiMesh.new()
+	cat_mm.transform_format = MultiMesh.TRANSFORM_3D
+	cat_mm.mesh = cattail_mesh
+	cat_mm.instance_count = reed_spots.size()
+
+	for i in range(reed_spots.size()):
+		var p: Vector3 = reed_spots[i]
+		var sc: float = rng.randf_range(0.75, 1.38)
+		var rot: float = rng.randf() * TAU
+		mm.set_instance_transform(i, Transform3D(Basis(Vector3.UP, rot).scaled(Vector3.ONE * sc), p - Vector3(0.0, 0.08, 0.0)))
+		var is_dry: bool = (i % 4 == 0)
+		var c: Color = Color(0.38, 0.36, 0.17) if is_dry else Color(0.14, 0.28, 0.11)
+		mm.set_instance_color(i, c)
+		cat_mm.set_instance_transform(i, Transform3D(Basis(Vector3.UP, rot).scaled(Vector3.ONE * sc), p + Vector3(0.05, 1.02 * sc, 0.05)))
+
+	var inst := MultiMeshInstance3D.new()
+	inst.name = "PondReeds"
+	inst.multimesh = mm
+	inst.material_override = _make_foliage_material(0.24, 3.8, 0.45)
+	inst.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_hole_container.add_child(inst)
+
+	var cat_mat := StandardMaterial3D.new()
+	cat_mat.albedo_color = Color(0.24, 0.14, 0.08)
+	cat_mat.roughness = 0.92
+	var cat_inst := MultiMeshInstance3D.new()
+	cat_inst.name = "PondCattails"
+	cat_inst.multimesh = cat_mm
+	cat_inst.material_override = cat_mat
+	cat_inst.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_hole_container.add_child(cat_inst)
+
+
 func _build_grass_tufts(course: CourseData) -> void:
 	## Scatter wind-swaying 3D fescue & rough grass clumps around the tee rough,
-	## bunker lips, and shoreline edges (eliminates flat bare-ground foreground look!)
+	## fairway shoulders, bunker lips, and green surrounds!
 	if course.theme != "realistic":
 		return
 
-	# Build a lightweight 3-crossed tapered grass-blade cluster mesh
 	var verts := PackedVector3Array()
 	var norms := PackedVector3Array()
 	var uvs := PackedVector2Array()
@@ -982,12 +1842,13 @@ func _build_grass_tufts(course: CourseData) -> void:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 4201 + course.active_hole_index * 71
 	var spots: Array = []
+	var has_water: bool = not course.water_hazards.is_empty()
 
-	# 1. Foreground rough & coastal tufts around the tee area (visible right at address!)
+	# 1. Foreground rough & fescue tufts around the tee area (visible right at address!)
 	var tee2d: Vector2 = course.tee_pos_2d
-	for _i in range(420):
+	for _i in range(520):
 		var ang: float = rng.randf() * TAU
-		var dist: float = rng.randf_range(7.0, 68.0)
+		var dist: float = rng.randf_range(6.5, 72.0)
 		var wx: float = tee2d.x + cos(ang) * dist
 		var wz: float = tee2d.y + sin(ang) * dist
 		if course.get_surface_at(wx, wz) != CourseDataScript.Surface.ROUGH:
@@ -995,19 +1856,42 @@ func _build_grass_tufts(course: CourseData) -> void:
 		if not course.car_grid_spec.is_empty() and course._car_grid_pad_signed_dist(wx, wz) < 5.0:
 			continue
 		var wy: float = course.get_height_at(wx, wz)
-		if not course.water_hazards.is_empty() and wy < course.water_level + 0.45:
+		if has_water and wy < course.water_level + 0.45:
 			continue
 		spots.append(Vector3(wx, wy, wz))
 
-	# 2. Natural fescue collars rimming every sand bunker
+	# 2. Natural fescue rough lining both shoulders of the fairway & green surrounds!
+	if course.mode == "stroke_play" and course.fairway_path.size() >= 2:
+		for i in range(course.fairway_path.size() - 1):
+			var a_d: Dictionary = course.fairway_path[i]
+			var b_d: Dictionary = course.fairway_path[i + 1]
+			var a := Vector2(float(a_d["x"]), float(a_d["z"]))
+			var b := Vector2(float(b_d["x"]), float(b_d["z"]))
+			var wa: float = float(a_d.get("width", 18.0))
+			var wb: float = float(b_d.get("width", 18.0))
+			var fwd: Vector2 = (b - a).normalized()
+			var right := Vector2(-fwd.y, fwd.x)
+			for _k in range(70):
+				var u: float = rng.randf()
+				var side: float = -1.0 if rng.randf() < 0.5 else 1.0
+				var edge_off: float = lerpf(wa, wb, u) + rng.randf_range(3.5, 16.0)
+				var pt: Vector2 = a.lerp(b, u) + right * (side * edge_off)
+				if course.get_surface_at(pt.x, pt.y) != CourseDataScript.Surface.ROUGH:
+					continue
+				var wy: float = course.get_height_at(pt.x, pt.y)
+				if has_water and wy < course.water_level + 0.45:
+					continue
+				spots.append(Vector3(pt.x, wy, pt.y))
+
+	# 3. Natural fescue collars rimming every sand bunker
 	for b_item in course.bunkers:
 		var b: Dictionary = b_item
 		var c_arr: Array = b.get("center", [0.0, 0.0])
 		var rx: float = float(b.get("radius_x", 6.0))
 		var rz: float = float(b.get("radius_z", 4.0))
-		for _k in range(42):
+		for _k in range(52):
 			var a: float = rng.randf() * TAU
-			var mult: float = rng.randf_range(1.06, 1.32)
+			var mult: float = rng.randf_range(1.06, 1.34)
 			var wx: float = float(c_arr[0]) + cos(a) * rx * mult
 			var wz: float = float(c_arr[1]) + sin(a) * rz * mult
 			if course.get_surface_at(wx, wz) == CourseDataScript.Surface.ROUGH:
@@ -1024,11 +1908,11 @@ func _build_grass_tufts(course: CourseData) -> void:
 
 	for i in range(spots.size()):
 		var p: Vector3 = spots[i]
-		var sc: float = rng.randf_range(0.75, 1.65)
+		var sc: float = rng.randf_range(0.75, 1.70)
 		var rot: float = rng.randf() * TAU
 		mm.set_instance_transform(i, Transform3D(Basis(Vector3.UP, rot).scaled(Vector3.ONE * sc), p - Vector3(0.0, 0.04, 0.0)))
-		var is_fescue: bool = (rng.randf() < 0.35)
-		var c: Color = Color(0.46, 0.42, 0.21) if is_fescue else Color(0.16, 0.29, 0.11)
+		var is_fescue: bool = (rng.randf() < 0.36)
+		var c: Color = Color(0.48, 0.43, 0.21) if is_fescue else Color(0.15, 0.28, 0.10)
 		var tint: float = rng.randf_range(0.82, 1.18)
 		mm.set_instance_color(i, Color(clampf(c.r * tint, 0.0, 1.0), clampf(c.g * tint, 0.0, 1.0), clampf(c.b * tint, 0.0, 1.0)))
 
@@ -1041,81 +1925,105 @@ func _build_grass_tufts(course: CourseData) -> void:
 
 
 func _build_distant_mountains(course: CourseData) -> void:
-	## Sculpted alpine mountain ridge ring far beyond course bounds so the horizon
-	## feels grand and cinematic instead of ending in a flat blue void!
+	## Distant horizon vista:
+	## - "escarpment" biome (Granite Ridge, Ontario): layered forested Niagara Escarpment rolling ridges
+	## - Default alpine biome: snow-dusted mountain range
 	if course.theme != "realistic":
 		return
 
-	var segs: int = 72
-	var inner_r: float = 420.0
-	var peak_r: float = 540.0
-	var outer_r: float = 690.0
+	var segs: int = 80
 	var cx: float = (course.bounds_min_x + course.bounds_max_x) * 0.5
 	var cz: float = (course.bounds_min_z + course.bounds_max_z) * 0.5
+	var is_escarpment: bool = (course.biome == "escarpment")
 
-	var verts := PackedVector3Array()
-	var norms := PackedVector3Array()
-	var cols := PackedColorArray()
-	var indices := PackedInt32Array()
+	var layer_specs: Array = []
+	if is_escarpment:
+		# Two soft forested escarpment ridge layers receding into blue-green Ontario haze
+		layer_specs = [
+			{ "in_r": 350.0, "pk_r": 430.0, "out_r": 540.0, "base_h": 26.0, "amp": 15.0, "col_lo": Color(0.11, 0.20, 0.10), "col_hi": Color(0.16, 0.27, 0.14), "seed": 0.4 },
+			{ "in_r": 470.0, "pk_r": 580.0, "out_r": 740.0, "base_h": 42.0, "amp": 20.0, "col_lo": Color(0.16, 0.24, 0.22), "col_hi": Color(0.25, 0.34, 0.36), "seed": 2.1 },
+		]
+	else:
+		layer_specs = [
+			{ "in_r": 420.0, "pk_r": 540.0, "out_r": 690.0, "base_h": 52.0, "amp": 34.0, "col_lo": Color(0.16, 0.24, 0.18), "col_hi": Color(0.28, 0.34, 0.36), "seed": 0.7 },
+		]
 
-	# 3 concentric rings: inner skirt (y=-18), jagged peaks (y=36..118), outer base (y=-25)
-	for ring_i in range(3):
-		for s in range(segs + 1):
-			var ang: float = (float(s) / float(segs)) * TAU
-			var rad: float = inner_r if ring_i == 0 else (peak_r if ring_i == 1 else outer_r)
-			var y: float = -18.0
-			var col := Color(0.16, 0.24, 0.18)
-			if ring_i == 1:
-				var ridge: float = 52.0 + 34.0 * sin(ang * 4.0 + 0.7) + 22.0 * cos(ang * 9.0 - 1.2) + 14.0 * sin(ang * 17.0)
-				# Keep ocean opening slightly lower in Naval Strike mode so open sea horizon shows!
-				if course.mode == "naval_fleet" and sin(ang) < -0.35:
-					ridge *= 0.22
-				y = maxf(6.0, ridge)
-				var snow_t: float = clampf((y - 68.0) / 38.0, 0.0, 1.0)
-				col = Color(0.28, 0.34, 0.36).lerp(Color(0.84, 0.88, 0.92), snow_t)
-			elif ring_i == 2:
-				y = -28.0
-				col = Color(0.18, 0.24, 0.28)
-			var wx: float = cx + cos(ang) * rad
-			var wz: float = cz + sin(ang) * rad
-			verts.append(Vector3(wx, y, wz))
-			norms.append(Vector3(-cos(ang) * 0.45, 0.88, -sin(ang) * 0.45).normalized())
-			cols.append(col)
+	for l_idx in range(layer_specs.size()):
+		var ls: Dictionary = layer_specs[l_idx]
+		var inner_r: float = float(ls["in_r"])
+		var peak_r: float = float(ls["pk_r"])
+		var outer_r: float = float(ls["out_r"])
+		var base_h: float = float(ls["base_h"])
+		var amp: float = float(ls["amp"])
+		var col_lo: Color = ls["col_lo"]
+		var col_hi: Color = ls["col_hi"]
+		var sd: float = float(ls["seed"])
 
-	var stride: int = segs + 1
-	for r in range(2):
-		for s in range(segs):
-			var i00: int = r * stride + s
-			var i10: int = i00 + 1
-			var i01: int = (r + 1) * stride + s
-			var i11: int = i01 + 1
-			indices.append(i00)
-			indices.append(i01)
-			indices.append(i11)
-			indices.append(i00)
-			indices.append(i11)
-			indices.append(i10)
+		var verts := PackedVector3Array()
+		var norms := PackedVector3Array()
+		var cols := PackedColorArray()
+		var indices := PackedInt32Array()
 
-	var arrays: Array = []
-	arrays.resize(Mesh.ARRAY_MAX)
-	arrays[Mesh.ARRAY_VERTEX] = verts
-	arrays[Mesh.ARRAY_NORMAL] = norms
-	arrays[Mesh.ARRAY_COLOR] = cols
-	arrays[Mesh.ARRAY_INDEX] = indices
-	var m := ArrayMesh.new()
-	m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
+		for ring_i in range(3):
+			for s in range(segs + 1):
+				var ang: float = (float(s) / float(segs)) * TAU
+				var rad: float = inner_r if ring_i == 0 else (peak_r if ring_i == 1 else outer_r)
+				var y: float = -18.0
+				var col: Color = col_lo
+				if ring_i == 1:
+					var ridge: float = base_h + amp * sin(ang * 4.0 + sd) + (amp * 0.58) * cos(ang * 9.0 - sd * 1.4) + (amp * 0.32) * sin(ang * 17.0)
+					if course.mode == "naval_fleet" and sin(ang) < -0.35:
+						ridge *= 0.22
+					y = maxf(6.0, ridge)
+					if is_escarpment:
+						var crest_t: float = clampf((y - (base_h - amp * 0.4)) / maxf(1.0, amp * 1.8), 0.0, 1.0)
+						col = col_lo.lerp(col_hi, crest_t)
+					else:
+						var snow_t: float = clampf((y - 68.0) / 38.0, 0.0, 1.0)
+						col = col_hi.lerp(Color(0.84, 0.88, 0.92), snow_t)
+				elif ring_i == 2:
+					y = -28.0
+					col = col_lo.darkened(0.15)
+				var wx: float = cx + cos(ang) * rad
+				var wz: float = cz + sin(ang) * rad
+				verts.append(Vector3(wx, y, wz))
+				norms.append(Vector3(-cos(ang) * 0.45, 0.88, -sin(ang) * 0.45).normalized())
+				cols.append(col)
 
-	var mat := StandardMaterial3D.new()
-	mat.vertex_color_use_as_albedo = true
-	mat.roughness = 0.95
-	mat.metallic = 0.0
+		var stride: int = segs + 1
+		for r in range(2):
+			for s in range(segs):
+				var i00: int = r * stride + s
+				var i10: int = i00 + 1
+				var i01: int = (r + 1) * stride + s
+				var i11: int = i01 + 1
+				indices.append(i00)
+				indices.append(i01)
+				indices.append(i11)
+				indices.append(i00)
+				indices.append(i11)
+				indices.append(i10)
 
-	var inst := MeshInstance3D.new()
-	inst.name = "DistantMountains"
-	inst.mesh = m
-	inst.material_override = mat
-	inst.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	_hole_container.add_child(inst)
+		var arrays: Array = []
+		arrays.resize(Mesh.ARRAY_MAX)
+		arrays[Mesh.ARRAY_VERTEX] = verts
+		arrays[Mesh.ARRAY_NORMAL] = norms
+		arrays[Mesh.ARRAY_COLOR] = cols
+		arrays[Mesh.ARRAY_INDEX] = indices
+		var m := ArrayMesh.new()
+		m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
+
+		var mat := StandardMaterial3D.new()
+		mat.vertex_color_use_as_albedo = true
+		mat.roughness = 0.96
+		mat.metallic = 0.0
+
+		var inst := MeshInstance3D.new()
+		inst.name = "DistantVista_%d" % l_idx
+		inst.mesh = m
+		inst.material_override = mat
+		inst.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		_hole_container.add_child(inst)
 
 
 func _add_voxel_tree_multimeshes(trees: Array) -> void:

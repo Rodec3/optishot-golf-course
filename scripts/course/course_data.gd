@@ -22,6 +22,7 @@ const METERS_PER_YARD := 0.9144
 var course_name: String = "Pinecrest Links"
 var subtitle: String = ""
 var theme: String = "realistic"
+var biome: String = "alpine"
 var mode: String = "stroke_play"
 var shots_per_round: int = 10
 var target_score: int = 200
@@ -98,6 +99,7 @@ func load_from_file(path: String) -> bool:
 	course_name = str(parsed.get("course_name", "Custom Course"))
 	subtitle = str(parsed.get("subtitle", ""))
 	theme = str(parsed.get("theme", "realistic")).to_lower()
+	biome = str(parsed.get("biome", "alpine")).to_lower()
 	mode = str(parsed.get("mode", "stroke_play")).to_lower()
 	shots_per_round = int(parsed.get("shots_per_round", 10))
 	target_score = int(parsed.get("target_score", 200))
@@ -594,22 +596,33 @@ func _generate_tree_colliders() -> void:
 			if not _is_valid_tree_spot(tx, tz):
 				continue
 
+			var min_dist_sq: float = 18.0 if (theme == "realistic" and biome == "escarpment") else 24.0
 			var too_close := false
 			for existing in tree_colliders:
 				var ep: Vector3 = existing["pos"]
-				if Vector2(tx - ep.x, tz - ep.z).length_squared() < 24.0:
+				if Vector2(tx - ep.x, tz - ep.z).length_squared() < min_dist_sq:
 					too_close = true
 					break
 			if too_close:
 				continue
 
 			var h := get_height_at(tx, tz)
-			var scale_f := rng.randf_range(0.78, 1.38)
+			var scale_f := rng.randf_range(0.80, 1.44)
 			var kind := "pine"
 			if theme == "voxel":
 				kind = "voxel_tree"
 			elif theme == "arcade":
 				kind = "mushroom" if rng.randf() < 0.45 else "lollipop"
+			elif biome == "escarpment":
+				var r_sp: float = rng.randf()
+				if r_sp < 0.36:
+					kind = "maple"
+				elif r_sp < 0.58:
+					kind = "birch"
+				elif r_sp < 0.74:
+					kind = "oak"
+				else:
+					kind = "pine"
 			else:
 				kind = "oak" if rng.randf() < 0.25 else "pine"
 
@@ -621,7 +634,7 @@ func _generate_tree_colliders() -> void:
 				"canopy_r": 3.0 * scale_f,
 				"height": 12.0 * scale_f,
 				"kind": kind,
-				"tint": rng.randf_range(0.86, 1.14),
+				"tint": rng.randf_range(0.84, 1.16),
 			})
 			placed += 1
 
@@ -631,6 +644,11 @@ func _is_valid_tree_spot(x: float, z: float) -> bool:
 		return false
 	if _tee_box_signed_dist(x, z) < 12.0:
 		return false
+	var tpos_map: Dictionary = active_hole.get("tee_positions", {})
+	for t_key in tpos_map:
+		var tp_arr: Array = tpos_map[t_key]
+		if Vector2(x - float(tp_arr[0]), z - float(tp_arr[1])).length() < 13.5:
+			return false
 	if _fairway_signed_dist(x, z) < 7.0:
 		return false
 	if _green_normalized_dist(x, z) < 1.55:

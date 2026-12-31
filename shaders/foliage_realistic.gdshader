@@ -60,25 +60,26 @@ void vertex() {
 
 void fragment() {
 	float leaf_n = noise3d(world_pos * leaf_scale);
-	float fine_n = noise3d(world_pos * (leaf_scale * 2.8));
-	float cluster_ao = mix(0.66, 1.18, leaf_n * 0.65 + fine_n * 0.35);
+	float fine_n = noise3d(world_pos * (leaf_scale * 3.2));
+	float micro_n = noise3d(world_pos * (leaf_scale * 7.5));
+	float cluster_ao = mix(0.56, 1.22, leaf_n * 0.55 + fine_n * 0.30 + micro_n * 0.15);
 
-	// Subtle sunlit upper-canopy warmth vs cooler shaded undersides
+	// Rich sunlit upper-canopy warmth vs cool shaded interior boughs
 	float up_factor = clamp(world_normal.y * 0.5 + 0.5, 0.0, 1.0);
-	vec3 base_col = v_color.rgb * cluster_ao * mix(0.76, 1.12, up_factor);
-	base_col += vec3(0.03, 0.04, 0.005) * smoothstep(0.55, 0.95, leaf_n) * up_factor;
+	vec3 base_col = v_color.rgb * cluster_ao * mix(0.64, 1.16, up_factor);
+	base_col += vec3(0.035, 0.045, 0.008) * smoothstep(0.52, 0.92, leaf_n) * up_factor;
 
 	// Analytical organic leaf-cluster normal breakup
-	float eps = 0.12;
-	float nx = noise3d((world_pos + vec3(eps, 0.0, 0.0)) * leaf_scale) - leaf_n;
-	float ny = noise3d((world_pos + vec3(0.0, eps, 0.0)) * leaf_scale) - leaf_n;
-	float nz = noise3d((world_pos + vec3(0.0, 0.0, eps)) * leaf_scale) - leaf_n;
-	vec3 n_world = normalize(world_normal + vec3(nx, ny, nz) * 1.65);
+	float eps = 0.10;
+	float nx = noise3d((world_pos + vec3(eps, 0.0, 0.0)) * leaf_scale * 1.35) - leaf_n;
+	float ny = noise3d((world_pos + vec3(0.0, eps, 0.0)) * leaf_scale * 1.35) - leaf_n;
+	float nz = noise3d((world_pos + vec3(0.0, 0.0, eps)) * leaf_scale * 1.35) - leaf_n;
+	vec3 n_world = normalize(world_normal + vec3(nx, ny, nz) * 1.95);
 
 	ALBEDO = base_col;
 	NORMAL = normalize((VIEW_MATRIX * vec4(n_world, 0.0)).xyz);
-	ROUGHNESS = clamp(roughness_val + (0.5 - fine_n) * 0.16, 0.45, 0.96);
+	ROUGHNESS = clamp(roughness_val + (0.5 - micro_n) * 0.22, 0.42, 0.96);
 	METALLIC = 0.0;
-	SPECULAR = 0.24;
+	SPECULAR = 0.26;
 	BACKLIGHT = base_col * backlight_strength;
 }
