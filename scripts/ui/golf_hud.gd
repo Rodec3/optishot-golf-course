@@ -25,10 +25,16 @@ signal catalog_item_selected(course_path: String)
 signal dart_players_changed(player_count: int)
 signal dart_turn_mode_toggled()
 signal score_limit_cycled()
+signal home_launch_requested(config: Dictionary)
+signal home_open_requested()
+signal home_resume_requested()
 
 const MinimapViewScript = preload("res://scripts/ui/minimap_view.gd")
+const HomeScreenScript = preload("res://scripts/ui/home_screen.gd")
 
 var minimap: MinimapView
+var home_screen: HomeScreen
+var _hud_root: Control
 
 # Top-left HUD
 var _lbl_course: Label
@@ -121,6 +127,8 @@ func populate_catalog(courses_list: Array, games_list: Array) -> void:
 		_menu_courses_box.add_child(_make_catalog_card(item))
 	for item in games_list:
 		_menu_games_box.add_child(_make_catalog_card(item))
+	if home_screen != null:
+		home_screen.setup_catalog(courses_list, games_list)
 
 
 func rebuild_hole_buttons(hole_count: int, label_prefix: String = "Hole") -> void:
@@ -275,6 +283,8 @@ func update_club_hud(club: Dictionary, aim_offset_deg: float) -> void:
 func update_bridge_status(status_text: String) -> void:
 	if _lbl_bridge_status != null:
 		_lbl_bridge_status.text = status_text
+	if home_screen != null:
+		home_screen.set_sensor_status(status_text)
 
 
 func update_shot_telemetry(result: Dictionary) -> void:
@@ -370,6 +380,28 @@ func get_manual_shot_packet(club_id: String) -> Dictionary:
 	}
 
 
+func open_home_screen(can_resume: bool) -> void:
+	if _scorecard_overlay != null:
+		_scorecard_overlay.visible = false
+	if _menu_overlay != null:
+		_menu_overlay.visible = false
+	if _hud_root != null:
+		_hud_root.visible = false
+	if home_screen != null:
+		home_screen.open_home(can_resume)
+
+
+func close_home_screen() -> void:
+	if home_screen != null:
+		home_screen.close_home()
+	if _hud_root != null:
+		_hud_root.visible = true
+
+
+func is_home_visible() -> bool:
+	return home_screen != null and home_screen.visible
+
+
 func toggle_mode_menu() -> void:
 	_menu_overlay.visible = not _menu_overlay.visible
 	if _menu_overlay.visible:
@@ -381,7 +413,7 @@ func hide_mode_menu() -> void:
 
 
 func is_any_modal_visible() -> bool:
-	return (_scorecard_overlay != null and _scorecard_overlay.visible) or (_menu_overlay != null and _menu_overlay.visible)
+	return is_home_visible() or (_scorecard_overlay != null and _scorecard_overlay.visible) or (_menu_overlay != null and _menu_overlay.visible)
 
 
 func is_scorecard_visible() -> bool:
@@ -523,6 +555,7 @@ func _build_ui() -> void:
 	var root := Control.new()
 	root.set_anchors_preset(Control.PRESET_FULL_RECT)
 	root.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_hud_root = root
 	add_child(root)
 
 	# --- TOP-LEFT: Dynamic Telemetry / Mode Card ---
@@ -601,7 +634,7 @@ func _build_ui() -> void:
 	tl_box.add_child(_integrity_box)
 	tl_box.add_child(_darts_box)
 
-	# --- TOP-RIGHT: Courses & Games Button + Minimap + Toolbar ---
+	# --- TOP-RIGHT: Home Screen Button + Minimap + Toolbar ---
 	var tr_vbox := VBoxContainer.new()
 	tr_vbox.anchor_left = 1.0
 	tr_vbox.anchor_right = 1.0
@@ -611,7 +644,7 @@ func _build_ui() -> void:
 	tr_vbox.add_theme_constant_override("separation", 7)
 	root.add_child(tr_vbox)
 
-	var btn_modes := _make_button("COURSES & GAMES  [ESC]", func(): toggle_mode_menu(), Color(0.16, 0.44, 0.68))
+	var btn_modes := _make_button("HOME SCREEN  [ESC]", func(): emit_signal("home_open_requested"), Color(0.16, 0.44, 0.68))
 	tr_vbox.add_child(btn_modes)
 
 	var map_panel := _make_card_panel()
@@ -793,14 +826,14 @@ func _build_ui() -> void:
 
 	_btn_next_hole = _make_button("Next Hole", func(): emit_signal("next_hole_requested"), Color(0.16, 0.56, 0.30))
 	_btn_play_again = _make_button("Play Again", func(): emit_signal("restart_round_requested"), Color(0.16, 0.56, 0.30))
-	_btn_open_menu_from_sc = _make_button("Courses & Games", func(): toggle_mode_menu(), Color(0.16, 0.44, 0.68))
+	_btn_open_menu_from_sc = _make_button("Home Screen", func(): emit_signal("home_open_requested"), Color(0.16, 0.44, 0.68))
 	_btn_close_scorecard = _make_button("Close", func(): hide_scorecard())
 	sc_btns.add_child(_btn_next_hole)
 	sc_btns.add_child(_btn_play_again)
 	sc_btns.add_child(_btn_open_menu_from_sc)
 	sc_btns.add_child(_btn_close_scorecard)
 
-	# --- COURSES & GAMES LAUNCHER MODAL ---
+	# --- COURSES & GAMES LAUNCHER MODAL (Legacy fallback) ---
 	_menu_overlay = ColorRect.new()
 	_menu_overlay.set_anchors_preset(Control.PRESET_FULL_RECT)
 	_menu_overlay.color = Color(0.02, 0.05, 0.08, 0.82)
@@ -864,6 +897,14 @@ func _build_ui() -> void:
 	close_row.alignment = BoxContainer.ALIGNMENT_CENTER
 	close_row.add_child(_make_button("Resume Current Game  [ESC]", func(): hide_mode_menu()))
 	menu_vbox.add_child(close_row)
+
+	# --- BROADCAST HOME SCREEN (Overlay above gameplay HUD) ---
+	home_screen = HomeScreenScript.new()
+	home_screen.name = "HomeScreen"
+	home_screen.visible = false
+	home_screen.launch_requested.connect(func(cfg: Dictionary): emit_signal("home_launch_requested", cfg))
+	home_screen.resume_requested.connect(func(): emit_signal("home_resume_requested"))
+	add_child(home_screen)
 
 
 func _make_catalog_card(item: Dictionary) -> Button:

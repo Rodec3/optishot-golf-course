@@ -23,28 +23,47 @@ const CATALOG_COURSES := [
 	{
 		"title": "Granite Ridge — Ruby Course",
 		"badge": "18 Holes • Par 70",
-		"description": "Real 18-hole scorecard course (Blue 5,747 / White 5,300 / Red 4,649 yds) with 5 tee sets!",
+		"art_id": "ruby_course",
+		"default_sky": "morning",
+		"description": "Full 18-hole championship course on the Niagara Escarpment with 5 tee sets, ponds, creeks, mossy granite outcrops, and mixed maple/birch forests.",
+		"stats": ["18 Holes", "Par 70", "5 Tee Sets", "5,747 yds"],
+		"tee_preview": [
+			{ "label": "Blue\n5747", "color": Color(0.10, 0.36, 0.84) },
+			{ "label": "B/W\n5524", "color": Color(0.36, 0.62, 0.94) },
+			{ "label": "White\n5300", "color": Color(0.94, 0.95, 0.96) },
+			{ "label": "W/R\n4797", "color": Color(0.94, 0.50, 0.50) },
+			{ "label": "Red\n4649", "color": Color(0.84, 0.14, 0.16) },
+		],
 		"path": "res://courses/granite_ridge_ruby.json",
 		"accent": Color(0.62, 0.14, 0.20),
 	},
 	{
 		"title": "Pinecrest Links",
-		"badge": "Realistic",
-		"description": "3-hole alpine course — Par 4 opener, Mirror Pond Par 3, Ridgeview Par 5",
+		"badge": "Realistic • 3 Holes",
+		"art_id": "pinecrest",
+		"default_sky": "morning",
+		"description": "Scenic 3-hole alpine signature loop featuring a gentle dogleg Par 4 opener, Mirror Pond Par 3 over water, and a sweeping Ridgeview Par 5.",
+		"stats": ["3 Holes", "Par 12", "Alpine Vista"],
 		"path": "res://courses/pinecrest_3hole.json",
 		"accent": Color(0.14, 0.42, 0.28),
 	},
 	{
 		"title": "Blockcraft Valley",
-		"badge": "Minecraft / Voxel",
-		"description": "3-hole blocky terraced course — voxel cliffs, square lake & cube forest",
+		"badge": "Minecraft • 3 Holes",
+		"art_id": "blockcraft",
+		"default_sky": "noon",
+		"description": "Terraced voxel cliffs, square emerald lakes, cube trees, and floating blocky clouds across a playful 3-hole voxel golf adventure.",
+		"stats": ["3 Holes", "Voxel Theme", "Cube Forest"],
 		"path": "res://courses/blockcraft_valley.json",
 		"accent": Color(0.20, 0.48, 0.22),
 	},
 	{
 		"title": "Mushroom Kingdom Links",
-		"badge": "Mario / Arcade",
-		"description": "3-hole vibrant checkerboard course — warp pipes, toadstools & sky rings",
+		"badge": "Mario • 3 Holes",
+		"art_id": "mushroom",
+		"default_sky": "noon",
+		"description": "Vibrant cel-shaded checkerboard fairways lined with giant glossy green Warp Pipes, spotted toadstools, and floating golden Sky Rings.",
+		"stats": ["3 Holes", "Arcade Theme", "Sky Rings"],
 		"path": "res://courses/mushroom_kingdom_links.json",
 		"accent": Color(0.66, 0.18, 0.22),
 	},
@@ -52,51 +71,68 @@ const CATALOG_COURSES := [
 
 const CATALOG_GAMES := [
 	{
-		"title": "Naval Strike — Sink the Fleet",
-		"badge": "1-4 Players",
-		"description": "Sink warships out in the ocean! Score deck hits & huge Sink Bonuses to reach the goal!",
-		"path": "res://courses/game_naval_fleet.json",
-		"accent": Color(0.10, 0.38, 0.56),
-	},
-	{
 		"title": "Car Smash — Chain Reaction",
 		"badge": "1-4 Players",
-		"description": "Blast an 8x15 lot of 5-color cars + Bomb, Wild & 2X Gold power-ups! Refills from the GARAGE!",
+		"art_id": "car_smash",
+		"supports_multiplayer": true,
+		"description": "Blast an 8x15 lot of 5-color sports cars plus Bomb 3x3, Rainbow Wild & 2X Gold power-up cars! Matching colors chain-explode and refill from the GARAGE!",
+		"stats": ["1-4 Players", "8x15 Lot", "Power-Up Cars"],
 		"path": "res://courses/game_car_smash.json",
 		"accent": Color(0.68, 0.24, 0.12),
 	},
 	{
+		"title": "Naval Strike — Sink the Fleet",
+		"badge": "1-4 Players",
+		"art_id": "naval_fleet",
+		"supports_multiplayer": true,
+		"description": "Launch shots off a coastal cliff into the bay to strike and sink Patrol Boats, Submarines, Destroyers, Cruisers, and Aircraft Carriers!",
+		"stats": ["1-4 Players", "5 Ship Classes", "3 Harbors"],
+		"path": "res://courses/game_naval_fleet.json",
+		"accent": Color(0.10, 0.38, 0.56),
+	},
+	{
 		"title": "Golf Darts — Race to 200",
 		"badge": "1-4 Players",
-		"description": "Hit the giant regulation dartboard! First player to 200 points wins!",
+		"art_id": "golf_darts",
+		"supports_multiplayer": true,
+		"description": "Fire wedges and irons at a giant regulation 20-segment upright dartboard with exact Double, Triple, and Bullseye scoring!",
+		"stats": ["1-4 Players", "Race to 200", "3 Distances"],
 		"path": "res://courses/game_dartboard.json",
 		"accent": Color(0.62, 0.16, 0.24),
 	},
 	{
 		"title": "Voxel Demolition",
 		"badge": "Destroy Building",
-		"description": "Smash detailed 3D voxel buildings until they collapse under gravity!",
+		"art_id": "voxel_demo",
+		"description": "Smash 1,400+ voxel buildings (Clocktower Keep, Glass Skyscraper, Grand Castle) until gravity collapses the entire structure!",
+		"stats": ["3 Buildings", "Gravity Collapse", "1,400+ Voxels"],
 		"path": "res://courses/game_voxel_demolition.json",
 		"accent": Color(0.54, 0.20, 0.36),
 	},
 	{
 		"title": "Target Shooting (Bullseye)",
 		"badge": "10 Shots",
-		"description": "Hit 6 glowing targets (55-235 yds) & sky rings to build combo streaks!",
+		"art_id": "target_range",
+		"description": "Topgolf-style arena featuring 6 glowing concentric bullseye pads (55-235 yds), floating aerial Sky Rings, and up to 4x combo streaks!",
+		"stats": ["10 Shots", "6 Targets", "4x Streaks"],
 		"path": "res://courses/game_target_range.json",
 		"accent": Color(0.58, 0.28, 0.14),
 	},
 	{
 		"title": "Closest to the Pin",
 		"badge": "5 Shots",
-		"description": "5 precision par-3 approaches (85-195 yds) scored by feet to the cup",
+		"art_id": "closest_pin",
+		"description": "Five precision par-3 approaches from 85 to 195 yards, scored by exact proximity in feet to the cup.",
+		"stats": ["5 Par-3 Pins", "85-195 yds", "Precision"],
 		"path": "res://courses/game_closest_to_pin.json",
 		"accent": Color(0.18, 0.38, 0.58),
 	},
 	{
 		"title": "Long Drive Championship",
 		"badge": "5 Drives",
-		"description": "Bomb drives inside the 55-yd grid corridor to set your distance record",
+		"art_id": "long_drive",
+		"description": "Unleash 5 full-power drives inside the 55-yard championship grid corridor to set your longest distance record!",
+		"stats": ["5 Drives", "55-yd Grid", "Distance Record"],
 		"path": "res://courses/game_long_drive.json",
 		"accent": Color(0.42, 0.32, 0.14),
 	},
@@ -123,7 +159,8 @@ var cam: GolfCamera
 var bridge: OptiShotBridge
 var hud: GolfHUD
 
-var active_course_path: String = "res://courses/pinecrest_3hole.json"
+var active_course_path: String = "res://courses/granite_ridge_ruby.json"
+var has_started_session: bool = false
 var current_hole_idx: int = 0
 var hole_scores: Array = []
 var current_stroke: int = 1
@@ -249,9 +286,69 @@ func _ready() -> void:
 	hud.dart_players_changed.connect(_on_dart_players_changed)
 	hud.dart_turn_mode_toggled.connect(_on_dart_turn_mode_toggled)
 	hud.score_limit_cycled.connect(_on_score_limit_cycled)
+	hud.home_launch_requested.connect(_on_home_launch_requested)
+	hud.home_open_requested.connect(_open_home_screen)
+	hud.home_resume_requested.connect(_resume_from_home)
 
 	hud.update_bridge_status(bridge.get_status_summary())
 	_load_course_file(active_course_path)
+	# Boot straight onto the new Home Screen over a sweeping live 3D aerial showcase!
+	_open_home_screen(true)
+
+
+func _open_home_screen(snap_camera: bool = false) -> void:
+	hud.open_home_screen(has_started_session)
+	course_builder.update_aim_guide(course, ball.global_position, _get_total_aim_yaw(), _get_selected_carry_m(), false)
+	cam.start_home_showcase(snap_camera)
+
+
+func _resume_from_home() -> void:
+	if not has_started_session:
+		return
+	hud.close_home_screen()
+	cam.mode = GolfCameraScript.Mode.ADDRESS
+	cam.reset_orbit()
+	_refresh_aim_and_camera(false)
+	_refresh_hud_and_bridge()
+
+
+func _on_home_launch_requested(cfg: Dictionary) -> void:
+	var target_path: String = str(cfg.get("path", active_course_path))
+	var tee_idx: int = int(cfg.get("tee_index", 0))
+	var sky_preset: String = str(cfg.get("sky_preset", ""))
+	var players_cnt: int = clampi(int(cfg.get("players", 2)), 1, 4)
+	var cat: String = str(cfg.get("category", "courses"))
+
+	# Apply chosen multiplayer player count before loading game arenas
+	if cat == "games":
+		car_player_count = players_cnt
+		naval_player_count = players_cnt
+		dart_player_count = players_cnt
+
+	has_started_session = true
+	hud.close_home_screen()
+	_load_course_file(target_path)
+
+	# Apply selected tee set (e.g. Blue / White / Red on Granite Ridge Ruby Course)
+	if course.has_tee_sets():
+		var clamped_tee: int = clampi(tee_idx, 0, course.tee_sets.size() - 1)
+		if clamped_tee != course.active_tee_index:
+			course.active_tee_index = clamped_tee
+			hud.set_tee_button_state(true, course.get_active_tee_name(), course.get_total_yardage(), course.get_active_tee_color())
+			_load_hole(0)
+
+	# Apply selected time-of-day sky lighting preset for courses
+	if cat == "courses" and not sky_preset.is_empty():
+		var s_idx: int = LIGHTING_PRESETS.find(sky_preset)
+		if s_idx >= 0:
+			lighting_idx = s_idx
+			course_builder.apply_environment_preset(world_env, sun_light, LIGHTING_PRESETS[lighting_idx], course.theme)
+			hud.set_lighting_button_label(LIGHTING_PRESETS[lighting_idx])
+
+	cam.mode = GolfCameraScript.Mode.ADDRESS
+	cam.reset_orbit()
+	_refresh_aim_and_camera(true)
+	_refresh_hud_and_bridge()
 
 
 func _load_course_file(path: String) -> void:
@@ -332,8 +429,14 @@ func _process(delta: float) -> void:
 func _unhandled_input(event: InputEvent) -> void:
 	if event is InputEventKey and event.pressed and not event.echo:
 		if event.keycode == KEY_ESCAPE:
-			hud.toggle_mode_menu()
+			if hud.is_home_visible():
+				_resume_from_home()
+			else:
+				_open_home_screen(false)
 			return
+
+	if hud.is_home_visible():
+		return
 
 	if event.is_action_pressed("toggle_scorecard"):
 		_toggle_scorecard()
@@ -479,6 +582,8 @@ func _execute_shot(packet: Dictionary, source_label: String) -> void:
 
 
 func _on_optishot_packet_received(packet: Dictionary, source: String) -> void:
+	if hud.is_home_visible():
+		return
 	if hole_completed or ball.state != BallPhysicsScript.State.AT_REST or hud.is_any_modal_visible():
 		hud.show_toast("Shot ignored — wait for ready state", 1.8)
 		return
@@ -486,6 +591,8 @@ func _on_optishot_packet_received(packet: Dictionary, source: String) -> void:
 
 
 func _on_manual_shot_requested(packet: Dictionary) -> void:
+	if hud.is_home_visible():
+		return
 	var club: Dictionary = ShotModelScript.CLUBS[current_club_idx]
 	packet["club"] = str(club["id"])
 	_execute_shot(packet, "Test Swing")
