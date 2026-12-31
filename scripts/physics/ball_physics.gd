@@ -301,12 +301,12 @@ func _handle_ground_bounce(surf: int) -> void:
 
 	match surf:
 		CourseDataScript.Surface.GREEN:
-			restitution = 0.36
-			tang_damp = 0.66
+			restitution = 0.32
+			tang_damp = 0.62
 			spin_bite = 1.0
 		CourseDataScript.Surface.FRINGE:
-			restitution = 0.38
-			tang_damp = 0.68
+			restitution = 0.36
+			tang_damp = 0.66
 			spin_bite = 0.65
 		CourseDataScript.Surface.FAIRWAY, CourseDataScript.Surface.TEE:
 			restitution = 0.46
@@ -355,9 +355,9 @@ func _step_rolling(dt: float) -> void:
 	_last_dry_pos = pos
 	var n := course.get_normal_at(pos.x, pos.z)
 
-	# Gravity along terrain slope (drives realistic putting break and uphill/downhill speed)
+	# Gravity along terrain slope for a rolling solid sphere (I = 2/5 mR^2 -> linear accel = 5/7 * g * sin(theta))
 	var g_vec := Vector3(0.0, -GRAVITY, 0.0)
-	var g_slope := g_vec - n * g_vec.dot(n)
+	var g_slope := (g_vec - n * g_vec.dot(n)) * (5.0 / 7.0)
 
 	# Rolling deceleration by surface (Stimpmeter-calibrated on the green)
 	var decel := 0.55

@@ -76,6 +76,7 @@ var green_radius: Vector2 = Vector2(16.0, 14.0)
 var green_cos: float = 1.0
 var green_sin: float = 0.0
 var green_fringe_width: float = 2.4
+var green_base_height: float = 0.0
 
 var tree_colliders: Array = []
 
@@ -261,6 +262,9 @@ func select_hole(index: int) -> void:
 	green_cos = cos(-g_rot)
 	green_sin = sin(-g_rot)
 	green_fringe_width = float(gr.get("fringe_width", 2.4))
+	green_base_height = _raw_macro_height(green_center.x, green_center.y)
+	if not water_hazards.is_empty():
+		green_base_height = maxf(green_base_height, water_level + 1.35)
 
 	_generate_tree_colliders()
 
@@ -372,6 +376,18 @@ func _get_smooth_height_at(x: float, z: float) -> float:
 		var blend := clampf((tee_dist + 0.5) / 5.0, 0.0, 1.0)
 		blend = blend * blend * (3.0 - 2.0 * blend)
 		h = lerpf(center_h, h, blend)
+
+	# USGA-grade putting green leveling: shields the putting surface & fringe collar from steep
+	# surrounding ridge/pond/bunker slopes while preserving subtle, fair 0.8%-1.8% putting contours!
+	if uses_cup_and_pin() and green_norm_dist < 1.66:
+		var gx: float = x - green_center.x
+		var gz: float = z - green_center.y
+		var phase: float = float(active_hole_index) * 1.65 + 0.4
+		var subtle_contour: float = -gz * 0.010 + sin(gx * 0.13 + phase) * 0.065 + cos(gz * 0.12 - phase) * 0.045
+		var target_green_h: float = green_base_height + subtle_contour
+		var g_blend: float = clampf((green_norm_dist - 1.14) / 0.52, 0.0, 1.0)
+		g_blend = g_blend * g_blend * (3.0 - 2.0 * g_blend)
+		h = lerpf(target_green_h, h, g_blend)
 
 	# Level flat asphalt pad for Car Smash 8x15 parking lot and back GARAGE building
 	if not car_grid_spec.is_empty():
